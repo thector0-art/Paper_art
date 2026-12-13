@@ -967,6 +967,20 @@ const MODELS=[
      line:{a:[-0.2,0.0],b:[-0.5,0.45],from:[-0.9,0.4]},dir:'mountain'},
     {type:'finish',text:'목이 긴 기린 완성. 눈과 뿔, 얼룩무늬를 갈색 펜으로 그려 넣어 보세요. 다리는 단순하게 표현했습니다.'}
    ]},
+/*MODELS_BEGIN*/
+ faceModel({id:'cat',name:'고양이 얼굴',emoji:'🐱',front:'#f59e0b',back:'#fff7ed',an:'고양이',ex:0.6,c:1.1,fin:'고양이 얼굴 완성. 눈, 코, 수염을 펜으로 그려 넣어 보세요. 수염은 양쪽에 세 줄씩 그리면 좋습니다.'}),
+ faceModel({id:'mouse',name:'쥐 얼굴',emoji:'🐭',front:'#94a3b8',back:'#fce7f3',an:'쥐의 큰',ex:0.3,c:1.1,fin:'쥐 얼굴 완성. 분홍색 속귀가 보이는 큰 귀가 특징입니다. 눈, 코, 수염을 그려 넣어 보세요.'}),
+ faceModel({id:'bear',name:'곰 얼굴',emoji:'🐻',front:'#a16207',back:'#fde68a',an:'곰의 둥근',ex:0.4,c:1.2,fin:'곰 얼굴 완성. 눈과 코를 그려 넣고 코 주변을 밝게 칠해 보세요.'}),
+ faceModel({id:'pig',name:'돼지 얼굴',emoji:'🐷',front:'#f9a8d4',back:'#fdf2f8',an:'돼지의 작은',ex:0.8,c:1.1,fin:'돼지 얼굴 완성. 접어 올린 아래 부분이 코입니다. 콧구멍 두 개와 눈을 그려 넣어 보세요.'}),
+ faceModel({id:'panda',name:'판다 얼굴',emoji:'🐼',front:'#f1f5f9',back:'#64748b',an:'판다의',ex:0.5,c:1.15,sh:1.05,fin:'판다 얼굴 완성. 귀 끝은 뒷면의 회색이 보입니다. 눈 주위와 귀를 검은 펜으로 칠하면 판다가 됩니다.'}),
+ faceModel({id:'horse',name:'말 얼굴',emoji:'🐴',front:'#b45309',back:'#fde68a',an:'말의 작은',ex:0.75,c:1.2,fin:'말 얼굴 완성. 아래 끝이 긴 주둥이입니다. 눈, 콧구멍을 그리고 이마에 갈기를 그려 넣어 보세요.'}),
+ { id:'fan',name:'부채 (주름 접기)',emoji:'🪭',level:2,time:'5분',front:'#fb7185',back:'#fff1f2',tech:'골·산접기 번갈아 접기',paper:rectPts(1.6,1),steps:fanSteps()},
+ { id:'pancake',name:'팬케이크 (둥글게 접기)',emoji:'🥞',level:2,time:'6분',front:'#fbbf24',back:'#b45309',tech:'모서리 산접기 12회',paper:rectPts(1,1),steps:pancakeSteps()},
+ { id:'tea',name:'찻잔 (차·커피)',emoji:'🍵',level:3,time:'6분',front:'#bae6fd',back:'#92400e',tech:'모서리 산접기 · 띠 접기',paper:rectPts(1,1),steps:cupSteps({rim:'차 색깔',shape:'잔의 몸통',t0:0.0,t1:0.7,top:'잔의 입구를 둥글게 합니다.',fin:'찻잔 완성. 위 띠는 음료 색, 아래는 잔 색입니다. 컵 받침과 김을 그려 넣어 보세요.'})},
+ { id:'beer',name:'맥주잔 (거품 띠)',emoji:'🍺',level:3,time:'6분',front:'#fde047',back:'#fffbeb',tech:'모서리 산접기 · 띠 접기',paper:rectPts(1,1),steps:cupSteps({rim:'하얀 거품',shape:'잔의 몸통',t0:0.15,t1:0.85,top:'잔의 입구를 반듯하게 합니다.',fin:'맥주잔 완성. 흰 띠가 거품입니다. (어린이는 주스잔으로 생각해도 좋습니다.)'})},
+ { id:'sandwich',name:'삼각 샌드위치',emoji:'🥪',level:3,time:'6분',front:'#b45309',back:'#fde68a',tech:'가장자리 접기 · 대각선 접기',paper:rectPts(1,1),steps:sandSteps()},
+ { id:'dumpling',name:'만두 (주름 접기)',emoji:'🥟',level:3,time:'7분',front:'#fef9c3',back:'#d6d3d1',tech:'반으로 접기 · 모서리 · 주름',paper:rectPts(1.2,0.8),steps:dumpSteps()},
+/*MODELS_END*/
 ];
 
 /* 학: 사각주머니 → 새 기본형(꽃잎접기) → 다리 좁히기 → 목·꼬리 역접기.
@@ -1003,6 +1017,88 @@ function craneSteps(){
     {type:'finish',text:'학 완성. 위로 뻗은 두 꽃잎이 날개이고 아래 양쪽이 목과 꼬리입니다. 입체로 펼친 날개와 머리 접기는 이 앱에서 단순화했습니다.'}
   ];
 }
+/*NEW_BEGIN*/
+function fdv(text,hint,a,b,from,dir,x){return Object.assign({type:'fold',text:text,hint:hint,line:{a:a,b:b,from:from},dir:dir||'valley'},x||{});}
+function faceSteps(an,ex,c,sh,fin){
+  const ay=1.414-ex, ty=ay*0.62, y2=ty*0.4;
+  const ear=(sg)=>fdv(sg<0?'왼쪽 뾰족한 끝을 아래로 접어 '+an+' 귀를 만듭니다.':'오른쪽 끝도 같은 방법으로 접어 반대쪽 귀를 만듭니다.','위쪽 변에서 45°로 비스듬히 내려가는 선입니다. 좌우가 대칭이 되게 접습니다.',
+    [sg*ex,0],[sg*(ex+1.4),1.4],[sg*(ex+1.414)/2,0.03],'valley',{tagMoved:sg<0?'L':'R'});
+  const et=(sg)=>fdv(sg<0?'왼쪽 귀의 아래 뾰족한 끝을 위로 접어 올려 귀를 작게 다듬습니다.':'오른쪽 귀 끝도 위로 접어 올립니다.','귀 삼각형의 아래쪽 부분만 가로로 접습니다.',[-3,ty],[3,ty],[sg*ex,ty+0.15],'valley',{sel:sg<0?'L':'R'});
+  const e2=(sg)=>fdv(sg<0?'왼쪽 귀의 윗부분을 뒤로 살짝 접어 귀 끝을 둥글게 합니다. (산접기)':'오른쪽 귀 윗부분도 뒤로 살짝 접습니다.','귀 위쪽을 가로로 조금만 접습니다.',[-3,y2],[3,y2],[sg*0.6,y2+0.05],'mountain',{sel:sg<0?'L':'R'});
+  const sd=(sg)=>{const m=(c+1.414)/4;return fdv(sg<0?'왼쪽 아래 가장자리를 뒤로 접어 얼굴 윤곽을 다듬습니다. (산접기)':'오른쪽 아래 가장자리도 뒤로 접습니다.','아래로 내려가는 변과 나란한 선입니다. 좌우 대칭으로 접습니다.',[sg*(c-0.2),0.2],[sg*0.2,c-0.2],[sg*m,m],'mountain');};
+  return [
+    fdv('색깔 면이 위로 오게 마름모로 놓고, 위쪽 절반을 뒤로 접어 넘깁니다. 아래가 뾰족한 삼각형이 됩니다.','가운데 가로선을 따라 뒤로(산접기) 접습니다.',[-3,0],[3,0],[0,-1],'mountain'),
+    ear(-1),ear(1),et(-1),et(1),e2(-1),e2(1),sd(-1),sd(1),
+    fdv('아래 꼭짓점을 위로 접어 올려 턱을 만듭니다.','아래 꼭짓점 가까운 가로선입니다.',[-3,sh],[3,sh],[0,sh+0.2],'valley'),
+    fdv('턱 끝을 조금 뒤로 접어 코를 만듭니다. (산접기)','턱 접은 선 바로 위에서 한 번 더 접습니다.',[-3,sh-0.12],[3,sh-0.12],[0,sh-0.03],'mountain'),
+    {type:'finish',text:fin}
+  ];
+}
+function faceModel(o){return {id:o.id,name:o.name,emoji:o.emoji,level:3,time:'7분',front:o.front,back:o.back,tech:'귀 접기 · 가장자리 접기 · 턱·코 접기',paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],steps:faceSteps(o.an,o.ex,o.c,o.sh||1.0,o.fin)};}
+function fanSteps(){
+  const n=11,W=3.2,w=W/(n+1),st=[];
+  for(let k=1;k<=n;k++){
+    const x=-1.6+w*k, v=(k%2===1);
+    st.push(fdv(k===1?'왼쪽 끝을 오른쪽으로 접습니다. (골접기) 폭이 같은 주름의 첫 번째입니다.':(v?(k+'번째 주름: 앞으로 접습니다. (골접기)'):(k+'번째 주름: 뒤로 접어 넘깁니다. (산접기)')),
+      '왼쪽에서 '+k+'번째 세로선입니다. 앞 주름과 같은 폭으로, 앞뒤를 번갈아 접습니다.',[x,-3],[x,3],[x-0.12,0],v?'valley':'mountain'));
+  }
+  st.push({type:'finish',text:'부채 완성. 골·산을 번갈아 같은 폭으로 접은 주름입니다. 아래 끝을 손으로 모아 쥐고 펼치면 부채가 됩니다.'});
+  return st;
+}
+function pancakeSteps(){
+  const st=[],q=[['왼쪽 위',-1,-1],['오른쪽 위',1,-1],['왼쪽 아래',-1,1],['오른쪽 아래',1,1]];
+  q.forEach(e=>st.push(fdv(e[0]+' 모서리를 뒤로 접어 잘라 냅니다. (산접기)','모서리를 비스듬히 잘라 내듯 접습니다. 네 모서리를 같은 크기로 접습니다.',[e[1]*1,e[2]*0.45],[e[1]*0.45,e[2]*1],[e[1]*0.95,e[2]*0.95],'mountain')));
+  const V=[[1,-0.45],[0.45,-1],[-0.45,-1],[-1,-0.45],[-1,0.45],[-0.45,1],[0.45,1],[1,0.45]];
+  V.forEach((p,i)=>{
+    const prev=V[(i+7)%8], next=V[(i+1)%8], t=0.28;
+    const a=[p[0]+(prev[0]-p[0])*t,p[1]+(prev[1]-p[1])*t], b=[p[0]+(next[0]-p[0])*t,p[1]+(next[1]-p[1])*t];
+    st.push(fdv('팔각형의 '+(i+1)+'번째 꼭짓점을 뒤로 접어 둥글게 다듬습니다. (산접기)','꼭짓점 둘레를 작게 잘라 내듯 접습니다. 8개의 꼭짓점을 차례로 접습니다.',a,b,[p[0]*0.97,p[1]*0.97],'mountain'));
+  });
+  st.push({type:'finish',text:'둥근 팬케이크 완성. 위에 버터와 시럽을 그려 넣어 보세요. 접은 모서리가 둥근 가장자리가 됩니다.'});
+  return st;
+}
+function mir(x,sg){return [sg*x[0],x[1]];}
+function cupSteps(o){
+  const st=[],S=[[-1,'왼쪽'],[1,'오른쪽']];
+  st.push(fdv('위쪽 가장자리를 아래로 접어 '+o.rim+' 띠를 만듭니다.','위쪽 변과 나란한 가로선입니다. 뒷면 색이 띠로 보입니다.',[-3,-0.6],[3,-0.6],[0,-0.9],'valley'));
+  S.forEach(e=>st.push(fdv(e[1]+' 아래 모서리를 뒤로 접어 '+o.shape+'을 만듭니다. (산접기)','아래 모서리를 비스듬히 크게 잘라 내듯 접습니다.',[e[0]*1,o.t0],[e[0]*o.t1,1],[e[0]*0.95,0.9],'mountain')));
+  S.forEach(e=>st.push(fdv(e[1]+' 옆 모서리를 한 번 더 접어 둥글게 다듬습니다. (산접기)','방금 접은 선과 옆 가장자리가 만나는 모서리를 작게 접습니다.',[e[0]*1,o.t0-0.28],[e[0]*(1-(1-o.t1)*(0.28+0.3)/(1-o.t0)),o.t0+0.3],[e[0]*0.98,o.t0],'mountain')));
+  st.push(fdv('아래 바닥을 위로 접어 올려 컵의 바닥을 만듭니다.','아래쪽 변과 나란한 가로선입니다.',[-3,0.82],[3,0.82],[0,0.96],'valley'));
+  const xs=y=>1-(1-o.t1)*(y-o.t0)/(1-o.t0);
+  S.forEach(e=>st.push(fdv(e[1]+' 바닥 모서리를 뒤로 접어 컵 바닥을 둥글게 합니다. (산접기)','바닥과 옆면이 만나는 모서리를 작게 접습니다.',[e[0]*xs(0.6),0.6],[e[0]*(xs(0.82)-0.18),0.82],[e[0]*(xs(0.8)-0.02),0.8],'mountain')));
+  S.forEach(e=>st.push(fdv(e[1]+' 위 모서리를 뒤로 접어 '+o.top+' (산접기)','위쪽 모서리를 작게 접어 둥글게 합니다.',[e[0]*1,-0.35],[e[0]*0.85,-0.6],[e[0]*0.97,-0.55],'mountain')));
+  st.push(fdv('띠 위쪽 가장자리를 한 번 더 아래로 접어 테두리를 단단히 합니다.','띠의 윗변에서 조금 아래 가로선입니다.',[-3,-0.5],[3,-0.5],[0,-0.57],'valley'));
+  st.push({type:'finish',text:o.fin});
+  return st;
+}
+function sandSteps(){
+  const st=[];
+  [['왼쪽',[-0.85,-3],[-0.85,3],[-0.95,0]],['오른쪽',[0.85,-3],[0.85,3],[0.95,0]],['위쪽',[-3,-0.85],[3,-0.85],[0,-0.95]],['아래쪽',[-3,0.85],[3,0.85],[0,0.95]]].forEach(e=>
+    st.push(fdv(e[0]+' 가장자리를 안으로 접어 빵 껍질 띠를 만듭니다.','가장자리와 나란한 선입니다. 네 변을 같은 폭으로 접습니다.',e[1],e[2],e[3],'valley')));
+  st.push(fdv('대각선을 따라 반으로 접어 삼각형 샌드위치 모양을 만듭니다.','왼쪽 위 모서리와 오른쪽 아래 모서리를 잇는 선입니다.',[-3,-3],[3,3],[-0.5,0.5],'valley'));
+  st.push(fdv('위쪽 뾰족한 모서리를 안쪽으로 접어 둥글게 합니다.','모서리 가까이를 작게 접습니다.',[-0.3,-0.85],[-0.6,-0.6],[-0.8,-0.8],'valley'));
+  st.push(fdv('아래쪽 뾰족한 모서리도 안쪽으로 접습니다.','위쪽 모서리와 같은 크기로 접습니다.',[0.85,0.3],[0.6,0.6],[0.8,0.8],'valley'));
+  st.push(fdv('직각 모서리를 뒤로 접어 다듬습니다. (산접기)','직각 모서리를 작게 잘라 내듯 접습니다.',[0.45,-0.85],[0.85,-0.45],[0.8,-0.8],'mountain'));
+  st.push(fdv('긴 빗변 가까이를 앞으로 한 번 접어 속재료 줄을 만듭니다.','빗변과 나란한 선입니다.',[-0.2,0.2],[0.6,-0.6],[0.3,0.3],'valley'));
+  st.push({type:'finish',text:'삼각 샌드위치 완성. 접은 줄이 빵 사이의 속재료처럼 보입니다. 속재료 색을 칠해 보세요.'});
+  return st;
+}
+function dumpSteps(){
+  const st=[];
+  st.push(fdv('긴 종이를 가로로 놓고 위쪽 절반을 아래로 접어 반달 만두 모양의 바탕을 만듭니다.','가운데 가로선을 따라 접습니다.',[-3,0],[3,0],[0,-0.5],'valley'));
+  [[-1,'왼쪽 아래'],[1,'오른쪽 아래']].forEach(e=>st.push(fdv(e[1]+' 모서리를 뒤로 접어 둥글게 합니다. (산접기)','모서리를 비스듬히 크게 접습니다.',[e[0]*1.2,0.35],[e[0]*0.85,0.8],[e[0]*1.1,0.7],'mountain')));
+  [[-1,'왼쪽 위'],[1,'오른쪽 위']].forEach(e=>st.push(fdv(e[1]+' 모서리도 뒤로 접습니다. (산접기)','접힌 가장자리의 모서리를 작게 접습니다.',[e[0]*1.2,0.28],[e[0]*0.95,0.0],[e[0]*1.15,0.05],'mountain')));
+  const V=[[0.95,0],[1.2,0.28],[1.2,0.35],[0.85,0.8],[-0.85,0.8],[-1.2,0.35],[-1.2,0.28],[-0.95,0]];
+  [3,4,2,5,1,6,0,7].forEach((i,k)=>{
+    const p=V[i],pr=V[(i+7)%8],nx=V[(i+1)%8],t=0.3;
+    const a=[p[0]+(pr[0]-p[0])*t,p[1]+(pr[1]-p[1])*t], b=[p[0]+(nx[0]-p[0])*t,p[1]+(nx[1]-p[1])*t];
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    st.push(fdv((k+1)+'번째 꼭짓점을 뒤로 접어 가장자리를 둥글게 다듬습니다. (산접기)','꼭짓점 둘레를 작게 잘라 내듯 접습니다. 아래 두 모서리부터 차례로 접습니다.',a,b,[(2*p[0]+mid[0])/3,(2*p[1]+mid[1])/3],'mountain'));
+  });
+  st.push({type:'finish',text:'만두 완성. 둥글게 다듬은 반달 모양입니다. 가장자리에 주름 무늬를 그려 넣어 보세요. 손으로 빚는 입체 주름은 표현하지 못했습니다.'});
+  return st;
+}
+/*NEW_END*/
 /* 사각주머니 만들기 공통 단계 */
 function pocketSteps(){
   return [
@@ -1474,12 +1570,12 @@ const CATS=[
  {id:'adv',icon:'🎈',name:'도전 작품',desc:'접기 기술을 모아 만드는 입체 작품'}
 ];
 const CAT_OF={practice:'basic',pocket:'basic',book:'basic',letter3:'basic',accordion:'basic',cushion:'basic',
- dog:'animal',swan:'animal',dino:'animal',frog:'animal',cicada:'animal',tiger:'animal',giraffe:'animal',crane:'animal',duck:'animal',penguin:'animal',lion:'animal',elephant:'animal',
+ dog:'animal',cat:'animal',mouse:'animal',bear:'animal',pig:'animal',panda:'animal',horse:'animal',swan:'animal',dino:'animal',frog:'animal',cicada:'animal',tiger:'animal',giraffe:'animal',crane:'animal',duck:'animal',penguin:'animal',lion:'animal',elephant:'animal',
  boat:'ride',plane:'ride',jet:'ride',car:'ride',bus:'ride',
  house:'life',house2:'life',envelope:'life',pencil:'life',
  icecream:'food',melon:'food',pizza:'food',carrot:'food',apple:'food',
  kite:'play',ddakji:'play',shuriken:'play',shield:'play',kabuto:'play',ball:'play',
- balloon:'adv'};
+ fan:'life',pancake:'food',tea:'food',beer:'food',sandwich:'food',dumpling:'food',balloon:'adv'};
 let homeCat='all';
 
 const lvDots=l=>`<span class="lv">${[1,2,3,4,5].map(k=>`<i class="${k<=l?'f':''}"></i>`).join('')}</span>`;
