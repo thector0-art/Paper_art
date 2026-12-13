@@ -262,7 +262,44 @@ function segOn(pts,L){
   const on=pts.filter(p=>Math.abs(sd(p,L))<1e-6); if(on.length<2) return null;
   on.sort((p,q)=>(p[0]*L.dx+p[1]*L.dy)-(q[0]*L.dx+q[1]*L.dy)); return [on[0],on[on.length-1]];
 }
-function splitStack(st,L,sel){
+/* ---- 종이 연결 추적: 조각마다 '원래 종이 → 지금 위치' 변환 T=[a,b,c,d,e,f] (x'=a x+c y+e, y'=b x+d y+f)를 들고 다닙니다 ---- */
+const ID_T=[1,0,0,1,0,0];
+const ap=(T,q)=>[T[0]*q[0]+T[2]*q[1]+T[4], T[1]*q[0]+T[3]*q[1]+T[5]];
+function mapT(T,fn){ T=T||ID_T; const o=fn([0,0]),x=fn([1,0]),y=fn([0,1]);
+  const A=[x[0]-o[0],x[1]-o[1],y[0]-o[0],y[1]-o[1],o[0],o[1]];
+  return [A[0]*T[0]+A[2]*T[1], A[1]*T[0]+A[3]*T[1], A[0]*T[2]+A[2]*T[3], A[1]*T[2]+A[3]*T[3], A[0]*T[4]+A[2]*T[5]+A[4], A[1]*T[4]+A[3]*T[5]+A[5]]; }
+function invT(T){ const det=T[0]*T[3]-T[1]*T[2], a=T[3]/det, b=-T[1]/det, c=-T[2]/det, d=T[0]/det; return [a,b,c,d,-(a*T[4]+c*T[5]),-(b*T[4]+d*T[5])]; }
+/* 두 조각이 원래 종이에서 변을 공유하면, 그 공유 선분을 '지금 위치' 좌표로 돌려줍니다 */
+function sharedEdges(p,q){
+  if((p.sid||0)!==(q.sid||0)) return [];
+  const Tp=p.T||ID_T, ip=invT(Tp), iq=invT(q.T||ID_T);
+  const a=p.pts.map(x=>ap(ip,x)), b=q.pts.map(x=>ap(iq,x)), out=[];
+  for(let i=0;i<a.length;i++){ const a0=a[i], a1=a[(i+1)%a.length], dx=a1[0]-a0[0], dy=a1[1]-a0[1], l=Math.hypot(dx,dy); if(l<1e-6) continue;
+    const ux=dx/l, uy=dy/l;
+    for(let j=0;j<b.length;j++){ const b0=b[j], b1=b[(j+1)%b.length];
+      if(Math.abs((b0[0]-a0[0])*uy-(b0[1]-a0[1])*ux)>1e-5||Math.abs((b1[0]-a0[0])*uy-(b1[1]-a0[1])*ux)>1e-5) continue;
+      const t0=(b0[0]-a0[0])*ux+(b0[1]-a0[1])*uy, t1=(b1[0]-a0[0])*ux+(b1[1]-a0[1])*uy;
+      const lo=Math.max(0,Math.min(t0,t1)), hi=Math.min(l,Math.max(t0,t1));
+      if(hi-lo>1e-4) out.push([ap(Tp,[a0[0]+ux*lo,a0[1]+uy*lo]),ap(Tp,[a0[0]+ux*hi,a0[1]+uy*hi])]); } }
+  return out;
+}
+/* link=true: 움직이는 조각과 종이로 이어진 조각(접는 선 위의 이음매는 제외)이 함께 움직입니다. 찢어져야 하면 res.tear=true */
+function linkClose(res,L,link){
+  const ign=typeof link==='function'?link:null;
+  for(let guard=0;guard<300;guard++){ let changed=false;
+    outer: for(let i=0;i<res.length;i++){ const p=res[i]; if(!p.mv) continue;
+      for(let j=0;j<res.length;j++){ const q=res[j]; if(q.mv) continue;
+        const es=sharedEdges(p.poly,q.poly).filter(e=>!(Math.abs(sd(e[0],L))<1e-5&&Math.abs(sd(e[1],L))<1e-5)&&!(ign&&ign(e,p.poly,q.poly)));
+        if(!es.length) continue;
+        const pos=clipPoly(q.poly.pts,L,true), neg=clipPoly(q.poly.pts,L,false);
+        if(pos&&neg) res.splice(j,1,{poly:{...q.poly,pts:neg,cs:clipSeg(q.poly.cs,L,false)},mv:false,oi:q.oi,cross:true},{poly:{...q.poly,pts:pos,cs:clipSeg(q.poly.cs,L,true)},mv:true,oi:q.oi,cross:true});
+        else if(pos) q.mv=true;
+        else { res.tear=true; return res; }
+        changed=true; break outer; } }
+    if(!changed) break; }
+  return res;
+}
+function splitStack(st,L,sel,link){
   const res=[];
   st.forEach((poly,oi)=>{
     if(sel && !sel(poly)){ res.push({poly,mv:false,oi}); return; }
@@ -271,7 +308,7 @@ function splitStack(st,L,sel){
     else if(pos) res.push({poly,mv:true,oi});
     else res.push({poly,mv:false,oi});
   });
-  return res;
+  return link?linkClose(res,L,link):res;
 }
 /* 접은 뒤 겹침 순서(아래 → 위).
    valley  : 접히는 쪽이 전부 위로 뒤집혀 올라감      mountain: 전부 뒤(아래)로 넘어감
@@ -302,17 +339,18 @@ function foldOrder(parts,kind,L){
 }
 /* 접은 결과 스택을 계산. 접을 수 없으면 null */
 function applyFold(st,L,o){
-  const parts=splitStack(st,L,o.sel);
+  const parts=splitStack(st,L,o.sel,o.link);
+  if(parts.tear) return null;
   const nm=parts.filter(p=>p.mv).length, ns=parts.length-nm;
   if(!nm||!ns) return null;
   if(o.crease){ const kd=o.dir==='mountain'?'mountain':'valley';
     return parts.map(p=>{ let cs=(p.poly.cs||[]).slice();
       if(p.cross){ const sg=segOn(p.poly.pts,L); if(sg) cs.push({a:sg[0],b:sg[1],k:p.poly.side?(kd==='valley'?'mountain':'valley'):kd}); }
-      return {pts:p.poly.pts,side:p.poly.side,tag:p.poly.tag,cs}; }); }
+      return {pts:p.poly.pts,side:p.poly.side,tag:p.poly.tag,cs,T:p.poly.T,sid:p.poly.sid}; }); }
   const ord=foldOrder(parts,o.dir||'valley',L); if(!ord) return null;
   return ord.map(p=>p.mv
-    ?{pts:p.poly.pts.map(q=>refl(q,L)),side:1-p.poly.side,tag:tagApply(o.tagMoved,p.poly.tag),cs:(p.poly.cs||[]).map(g=>({a:refl(g.a,L),b:refl(g.b,L),k:g.k}))}
-    :{pts:p.poly.pts,side:p.poly.side,tag:tagApply(o.tagStat,p.poly.tag),cs:p.poly.cs});
+    ?{pts:p.poly.pts.map(q=>refl(q,L)),side:1-p.poly.side,tag:tagApply(o.tagMoved,p.poly.tag),cs:(p.poly.cs||[]).map(g=>({a:refl(g.a,L),b:refl(g.b,L),k:g.k})),T:mapT(p.poly.T,q=>refl(q,L)),sid:p.poly.sid}
+    :{pts:p.poly.pts,side:p.poly.side,tag:tagApply(o.tagStat,p.poly.tag),cs:p.poly.cs,T:p.poly.T,sid:p.poly.sid});
 }
 /* 태그 바꾸기: 값이면 그 값으로, 함수면 원래 태그를 받아 새 태그로 (여러 겹을 따로 구분할 때) */
 function tagApply(t,old){ return t===undefined?old:(typeof t==='function'?t(old):t); }
@@ -328,18 +366,18 @@ function bbox(st){
 }
 function flipStack(st){
   const b=bbox(st), s=b.minx+b.maxx;
-  return st.slice().reverse().map(p=>({pts:p.pts.map(q=>[s-q[0],q[1]]),side:1-p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:[s-g.a[0],g.a[1]],b:[s-g.b[0],g.b[1]],k:g.k}))}));
+  return st.slice().reverse().map(p=>({pts:p.pts.map(q=>[s-q[0],q[1]]),side:1-p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:[s-g.a[0],g.a[1]],b:[s-g.b[0],g.b[1]],k:g.k})),T:mapT(p.T,q=>[s-q[0],q[1]]),sid:p.sid}));
 }
 /* 종이를 그대로 두고 deg도 돌려요(시계 방향이 +). 돌리는 중심은 종이 덩어리의 한가운데 */
 function rotStack(st,deg){
   const b=bbox(st), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2, r=deg*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
   const R=q=>[cx+(q[0]-cx)*c-(q[1]-cy)*s, cy+(q[0]-cx)*s+(q[1]-cy)*c];
-  return st.map(p=>({pts:p.pts.map(R),side:p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:R(g.a),b:R(g.b),k:g.k}))}));
+  return st.map(p=>({pts:p.pts.map(R),side:p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:R(g.a),b:R(g.b),k:g.k})),T:mapT(p.T,R),sid:p.sid}));
 }
-const cloneStack = st => st.map(p=>({pts:p.pts.map(q=>q.slice()),side:p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:g.a.slice(),b:g.b.slice(),k:g.k}))}));
-const newPaper = (pts)=>[{pts:pts.map(q=>q.slice()),side:0,tag:'A'}];
+const cloneStack = st => st.map(p=>({pts:p.pts.map(q=>q.slice()),side:p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:g.a.slice(),b:g.b.slice(),k:g.k})),T:p.T&&p.T.slice(),sid:p.sid}));
+const newPaper = (pts)=>[{pts:pts.map(q=>q.slice()),side:0,tag:'A',T:ID_T.slice(),sid:0}];
 /* 여러 장 작품: m.sheets=[{pts,tag}] 로 시작 */
-const initStack = m => m.sheets?m.sheets.map(h=>({pts:h.pts.map(q=>q.slice()),side:h.side||0,tag:h.tag,cs:[]})):newPaper(m.paper);
+const initStack = m => m.sheets?m.sheets.map((h,i)=>({pts:h.pts.map(q=>q.slice()),side:h.side||0,tag:h.tag,cs:[],T:ID_T.slice(),sid:i})):newPaper(m.paper);
 /* 조각 놓기: sel 조각을 옮기고(move) 돌리고(rot) 뒤집고(flip) 겹 순서(order)를 정합니다 */
 /* sel 조각 중 target 조각과 겹치는 부분만 target 아래로 넣습니다(끼워 넣기 표현) */
 function underStack(st,s){
@@ -359,11 +397,11 @@ function underStack(st,s){
           const o=clipPoly(inside,L,false); if(o) nr.push(o);
           inside=clipPoly(inside,L,true);
         }
-        if(inside) ins.push({pts:inside,side:p.side,tag:p.tag,cs:[]});
+        if(inside) ins.push({pts:inside,side:p.side,tag:p.tag,cs:[],T:p.T,sid:p.sid});
       }
       rest=nr;
     }
-    for(const r of rest) out.push({pts:r,side:p.side,tag:p.tag,cs:[]});
+    for(const r of rest) out.push({pts:r,side:p.side,tag:p.tag,cs:[],T:p.T,sid:p.sid});
   }
   out.splice(at<0?0:at,0,...ins);
   return out;
@@ -376,7 +414,7 @@ function placeStack(st,s){
   let c=s.center; if(!c){ const b=bbox(mv); c=[(b.minx+b.maxx)/2,(b.miny+b.maxy)/2]; }
   const r=(s.rot||0)*Math.PI/180, co=Math.cos(r), si=Math.sin(r), d=s.move||[0,0];
   const T=q=>{ let x=q[0]-c[0], y=q[1]-c[1]; if(s.flip) x=-x; return [c[0]+x*co-y*si+d[0], c[1]+x*si+y*co+d[1]]; };
-  let mp=mv.map(p=>({pts:p.pts.map(T),side:s.flip?1-p.side:p.side,tag:tagApply(s.tagMoved,p.tag),cs:(p.cs||[]).map(g=>({a:T(g.a),b:T(g.b),k:g.k}))}));
+  let mp=mv.map(p=>({pts:p.pts.map(T),side:s.flip?1-p.side:p.side,tag:tagApply(s.tagMoved,p.tag),cs:(p.cs||[]).map(g=>({a:T(g.a),b:T(g.b),k:g.k})),T:mapT(p.T,T),sid:p.sid}));
   if(s.flip) mp.reverse();
   return s.order==='bottom'?mp.concat(rest):rest.concat(mp);
 }
@@ -905,7 +943,46 @@ const MODELS=[
      line:{a:[0.45,-0.1],b:[0.9,0.5],from:[0.7,-0.2]},dir:'mountain'},
     {type:'finish',text:'펭귄 완성. 눈과 부리를 그려 넣어 보세요. 접힌 모양은 정면을 단순하게 표현한 것입니다.'}
    ]},
+
+ { id:'crane', name:'학 (두루미)', emoji:'🕊️', level:5, time:'15분', front:'#ef4444', back:'#fff7ed', tech:'새 기본형 · 꽃잎접기 · 안쪽 역접기', approxNote:true,
+   paper:rectPts(1,1),
+   steps:craneSteps()},
 ];
+
+/* 학: 사각주머니 → 새 기본형(꽃잎접기) → 다리 좁히기 → 목·꼬리 역접기.
+   link:true 는 움직이는 조각과 종이로 이어진 조각이 함께 접히는 '연결 접기' 입니다. */
+function craneSteps(){
+  const d=Math.PI/180, S=Math.sin(22.5*d), C=Math.cos(22.5*d), Sn=Math.sin(11.4*d), Cs=Math.cos(11.4*d), B=[0.5,1.2142];
+  const front=p=>p.tag==='A'&&p.side===1;
+  const kite=(sgn,from,t,txt,hint)=>({type:'fold',link:true,text:txt,hint,line:{a:B,b:[B[0]+sgn*3*S,B[1]-3*C],from},dir:'valley',sel:front,tagMoved:x=>t+x});
+  const lift=(t,q,txt)=>({type:'fold',text:txt,hint:'두 접은 선이 끝나는 곳을 지나는 가로선입니다. 아래 꼭짓점을 위로 들어 올리면 양옆이 안으로 모입니다.',
+    line:{a:[-2,0.206],b:[3,0.206],from:[0.5,1.0]},dir:'valley',sel:p=>p.tag===t+'A'||front(p),tagMoved:x=>q+x});
+  const legSel=tp=>p=>(p.tag===tp&&p.side===1)||(p.tag==='I'&&p.side===0&&p.pts.some(q=>q[1]>0.5));
+  const leg=(sgn,from,tp,t,txt)=>({type:'fold',text:txt,hint:'아래 꼭짓점에서 시작해 가장자리가 가운데 선에 맞는 선입니다.',line:{a:B,b:[B[0]+sgn*3*Sn,B[1]-3*Cs],from},dir:'valley',sel:legSel(tp),tagMoved:x=>t+x});
+  const leftLeg=p=>p.pts.every(q=>q[0]<=0.5+1e-3)&&p.pts.some(q=>q[1]>0.5);
+  const rightLeg=p=>p.pts.every(q=>q[0]>=0.5-1e-3)&&p.pts.some(q=>q[1]>0.5);
+  return [...pocketSteps(),
+    kite(-1,[0.0,0.7],'K','앞쪽 한 겹의 왼쪽 아래 변을 가운데 선에 맞춰 접습니다. 겹쳐 있는 안쪽 종이도 함께 접힙니다.','아래 꼭짓점에서 시작해 왼쪽 변이 가운데 선에 맞는 선입니다.'),
+    kite(1,[1.0,0.7],'K','오른쪽 아래 변도 가운데 선에 맞춰 접습니다.','왼쪽과 좌우 대칭입니다.'),
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    kite(-1,[0.0,0.7],'J','뒷면도 같은 방법으로 왼쪽 아래 변을 가운데 선에 맞춰 접습니다.','앞면과 같은 선입니다.'),
+    kite(1,[1.0,0.7],'J','오른쪽 아래 변도 접습니다.','왼쪽과 좌우 대칭입니다.'),
+    {type:'flip',text:'앞면이 위로 오게 다시 뒤집습니다.'},
+    lift('K','Q','꽃잎접기: 앞쪽 날개의 아래 꼭짓점을 위로 들어 올려 접습니다. 양옆 날개가 안쪽으로 모이며 길쭉한 꽃잎 모양이 됩니다.'),
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    lift('J','R','뒷면도 꽃잎접기로 아래 꼭짓점을 위로 접어 올립니다. 새 기본형(위로 두 꽃잎, 아래로 두 다리)이 완성됩니다.'),
+    leg(-1,[0.2,0.9],'JI','L','다리를 좁힙니다. 앞쪽 다리의 왼쪽 가장자리를 가운데 선에 맞춰 접습니다.'),
+    leg(1,[0.8,0.9],'JI','L','오른쪽 다리 가장자리도 접습니다.'),
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    leg(-1,[0.2,0.9],'KI','M','뒷면 다리도 왼쪽 가장자리를 가운데 선에 맞춰 접습니다.'),
+    leg(1,[0.8,0.9],'KI','M','오른쪽 가장자리도 접습니다. 다리가 가늘어집니다.'),
+    {type:'fold',text:'왼쪽 다리를 점선에서 속으로 접어 목을 만듭니다. (안쪽 역접기)',hint:'왼쪽 다리의 가운데 부분에서 비스듬히 지나는 점선입니다. 끝이 두 겹 사이로 들어갑니다.',
+     line:ln([0.45,0.6],155,[0.45,1.1]),dir:'inside',sel:leftLeg,tagMoved:'N'},
+    {type:'fold',text:'오른쪽 다리도 같은 방법으로 속으로 접어 꼬리를 만듭니다. (안쪽 역접기)',hint:'목과 좌우 대칭인 점선입니다.',
+     line:ln([0.55,0.6],25,[0.55,1.1]),dir:'inside',sel:rightLeg,tagMoved:'T'},
+    {type:'finish',text:'학 완성. 위로 뻗은 두 꽃잎이 날개이고 아래 양쪽이 목과 꼬리입니다. 입체로 펼친 날개와 머리 접기는 이 앱에서 단순화했습니다.'}
+  ];
+}
 /* 사각주머니 만들기 공통 단계 */
 function pocketSteps(){
   return [
@@ -929,7 +1006,6 @@ function kiteLine(st,side){
 }
 
 const SOON=[
- {em:'',name:'학',need:'꽃잎접기와 새 기본형이 필요합니다.'},
  {em:'',name:'백합',need:'꽃잎접기와 가라앉혀 접기가 필요합니다.'},
  {em:'',name:'용',need:'여러 번의 꽃잎접기와 입체 성형이 필요합니다.'},
 ];
@@ -1200,7 +1276,7 @@ function levelsOf(st){ const lv=[]; st.forEach((p,i)=>{ let l=0; for(let j=0;j<i
 const selFn=selOf;
 /* 접기 하나를 3D 재생용으로 준비 */
 function v3PrepFold(before,spec){
-  const parts=splitStack(before,spec.L,spec.sel), ns=applyFold(before,spec.L,spec); if(!ns) return null;
+  const parts=splitStack(before,spec.L,spec.sel,spec.link), ns=applyFold(before,spec.L,spec); if(!ns) return null;
   const ord=spec.crease?parts:foldOrder(parts,spec.dir,spec.L); if(!ord) return null;
   const lb=levelsOf(before), la=levelsOf(ns), mb=Math.max(...lb)/2, ma=Math.max(...la)/2;
   return {kind:spec.crease?'crease':'fold',before,after:ns,spec,parts,
@@ -1208,13 +1284,13 @@ function v3PrepFold(before,spec){
 }
 function v3Actions(){
   const acts=[]; let ok=true;
-  const addFold=(st,L,o)=>{ const spec=makeSpec({L,dir:o.dir,crease:!!o.crease,sel:selFn(o.sel),tagMoved:o.tagMoved,tagStat:o.tagStat}); const a=v3PrepFold(st,spec); if(!a){ ok=false; return st; } a.approx=!!o.approx; acts.push(a); return a.after; };
+  const addFold=(st,L,o)=>{ const spec=makeSpec({L,dir:o.dir,crease:!!o.crease,sel:selFn(o.sel),tagMoved:o.tagMoved,tagStat:o.tagStat,link:o.link}); const a=v3PrepFold(st,spec); if(!a){ ok=false; return st; } a.approx=!!o.approx; acts.push(a); return a.after; };
   if(mode==='guide'&&G){
     let st=G.states[0];
     for(let i=0;i<G.idx&&ok;i++){ const s=G.model.steps[i];
       if(s.type==='fold'||s.type==='crease'){ const ln=typeof s.line==='function'?s.line(st):s.line;
-        st=addFold(st,mkLine(ln.a,ln.b,ln.from),{dir:s.dir,crease:s.type==='crease',sel:s.sel,tagMoved:s.tagMoved,tagStat:s.tagStat,approx:s.squash});
-        for(const t of chainOf(s)){ if(!ok) break; const l2=typeof t.line==='function'?t.line(st):t.line; st=addFold(st,mkLine(l2.a,l2.b,l2.from),{dir:t.dir,sel:t.sel,tagMoved:t.tagMoved,tagStat:t.tagStat,approx:s.squash}); } }
+        st=addFold(st,mkLine(ln.a,ln.b,ln.from),{dir:s.dir,crease:s.type==='crease',sel:s.sel,tagMoved:s.tagMoved,tagStat:s.tagStat,approx:s.squash,link:s.link});
+        for(const t of chainOf(s)){ if(!ok) break; const l2=typeof t.line==='function'?t.line(st):t.line; st=addFold(st,mkLine(l2.a,l2.b,l2.from),{dir:t.dir,sel:t.sel,tagMoved:t.tagMoved,tagStat:t.tagStat,approx:s.squash,link:t.link}); } }
       else if(s.type==='place'){ const after=placeStack(st,s); acts.push({kind:'jump',before:st,after,lv:levelsOf(st)}); st=after; }
       else if(s.type==='flip'){ const after=s.rot?rotStack(st,s.rot):flipStack(st); acts.push({kind:s.rot?'rot':'flip',deg:s.rot||0,before:st,after,lv:levelsOf(st)}); st=after; } }
   } else if(mode==='free'&&F){
@@ -1304,17 +1380,17 @@ function loop(){ render(); requestAnimationFrame(loop); }
 /* =====================================================================
    접기 애니메이션
    ===================================================================== */
-function makeSpec(o){ return {L:o.L,dir:o.dir||'valley',crease:!!o.crease,sel:o.sel||null,tagMoved:o.tagMoved,tagStat:o.tagStat}; }
+function makeSpec(o){ return {L:o.L,dir:o.dir||'valley',crease:!!o.crease,sel:o.sel||null,tagMoved:o.tagMoved,tagStat:o.tagStat,link:o.link||false}; }
 function beginFold(spec,theta0,dragging){
   const ns=applyFold(stack,spec.L,spec); if(!ns) return null;
-  const parts=splitStack(stack,spec.L,spec.sel);
+  const parts=splitStack(stack,spec.L,spec.sel,spec.link);
   let dMax=0; parts.forEach(p=>{ if(p.mv) p.poly.pts.forEach(q=>dMax=Math.max(dMax,sd(q,spec.L))); });
   anim={spec,parts,newStack:ns,theta:theta0,target:theta0,dragging:!!dragging,hold:0,back:false,preview:false,dMax,done:null};
   return anim;
 }
 function makeAnimOn(st,spec){
   const ns=applyFold(st,spec.L,spec); if(!ns) return null;
-  const parts=splitStack(st,spec.L,spec.sel);
+  const parts=splitStack(st,spec.L,spec.sel,spec.link);
   let dMax=0; parts.forEach(p=>{ if(p.mv) p.poly.pts.forEach(q=>dMax=Math.max(dMax,sd(q,spec.L))); });
   return {spec,parts,newStack:ns,theta:0,target:0,dragging:true,hold:0,back:false,preview:false,dMax,done:null};
 }
@@ -1378,7 +1454,7 @@ const CATS=[
  {id:'adv',icon:'🎈',name:'도전 작품',desc:'접기 기술을 모아 만드는 입체 작품'}
 ];
 const CAT_OF={practice:'basic',pocket:'basic',book:'basic',letter3:'basic',accordion:'basic',cushion:'basic',
- dog:'animal',swan:'animal',dino:'animal',frog:'animal',cicada:'animal',tiger:'animal',duck:'animal',penguin:'animal',lion:'animal',elephant:'animal',
+ dog:'animal',swan:'animal',dino:'animal',frog:'animal',cicada:'animal',tiger:'animal',crane:'animal',duck:'animal',penguin:'animal',lion:'animal',elephant:'animal',
  boat:'ride',plane:'ride',jet:'ride',car:'ride',bus:'ride',
  house:'life',house2:'life',envelope:'life',pencil:'life',
  icecream:'food',melon:'food',pizza:'food',carrot:'food',apple:'food',
@@ -1393,8 +1469,8 @@ function runModel(m){
   for(const s of m.steps){
     if(s.type==='fold'||s.type==='crease'){
       const ln=typeof s.line==='function'?s.line(st):s.line, L=mkLine(ln.a,ln.b,ln.from);
-      let ns=applyFold(st,L,makeSpec({L,dir:s.dir,crease:s.type==='crease',sel:selOf(s.sel),tagMoved:s.tagMoved,tagStat:s.tagStat}));
-      for(const t of chainOf(s)){ if(!ns) break; const l2=typeof t.line==='function'?t.line(ns):t.line, L2=mkLine(l2.a,l2.b,l2.from); ns=applyFold(ns,L2,makeSpec({L:L2,dir:t.dir,sel:selOf(t.sel),tagMoved:t.tagMoved,tagStat:t.tagStat})); }
+      let ns=applyFold(st,L,makeSpec({L,dir:s.dir,crease:s.type==='crease',sel:selOf(s.sel),tagMoved:s.tagMoved,tagStat:s.tagStat,link:s.link}));
+      for(const t of chainOf(s)){ if(!ns) break; const l2=typeof t.line==='function'?t.line(ns):t.line, L2=mkLine(l2.a,l2.b,l2.from); ns=applyFold(ns,L2,makeSpec({L:L2,dir:t.dir,sel:selOf(t.sel),tagMoved:t.tagMoved,tagStat:t.tagStat,link:t.link})); }
       if(!ns) return {states:out,bad:out.length-1};
       st=ns;
     } else if(s.type==='place'){ st=placeStack(st,s);
@@ -1459,15 +1535,15 @@ function resolveStep(s){
   if(s.type==='fold'||s.type==='crease'){
     const ln=typeof s.line==='function'?s.line(stack):s.line;
     const L=mkLine(ln.a,ln.b,ln.from);
-    s._spec=makeSpec({L,dir:s.dir,crease:s.type==='crease',sel:selOf(s.sel),tagMoved:s.tagMoved,tagStat:s.tagStat});
-    s._parts=splitStack(stack,L,s._spec.sel);
+    s._spec=makeSpec({L,dir:s.dir,crease:s.type==='crease',sel:selOf(s.sel),tagMoved:s.tagMoved,tagStat:s.tagStat,link:s.link});
+    s._parts=splitStack(stack,L,s._spec.sel,s._spec.link);
     s._ok=!!applyFold(stack,L,s._spec);
     /* then: 첫 접기가 끝나면 이어서 저절로 일어나는 두 번째 접기 (예: 사각주머니에서 네 모서리가 한꺼번에 모이는 동작) */
     s._specs=[s._spec];
     let ns=s._ok?applyFold(stack,L,s._spec):null;
     for(const t of chainOf(s)){ if(!ns){ s._ok=false; break; }
       const l2=typeof t.line==='function'?t.line(ns):t.line, L2=mkLine(l2.a,l2.b,l2.from);
-      const sp=makeSpec({L:L2,dir:t.dir,sel:selOf(t.sel),tagMoved:t.tagMoved,tagStat:t.tagStat});
+      const sp=makeSpec({L:L2,dir:t.dir,sel:selOf(t.sel),tagMoved:t.tagMoved,tagStat:t.tagStat,link:t.link});
       s._specs.push(sp); ns=applyFold(ns,L2,sp); }
     if(!ns) s._ok=false;
   }
