@@ -110,6 +110,11 @@ input[type=text]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid 
 
 #lv,#v3{position:absolute;left:8px;right:8px;bottom:8px;background:rgb(255 255 255/.96);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 6px 20px rgb(0 0 0/.12);font-size:12px;z-index:6;display:flex;flex-direction:column;gap:6px}
 #lv.hidden,#v3.hidden{display:none}
+#cp{position:absolute;right:8px;top:8px;width:min(230px,45%);background:rgb(255 255 255/.96);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 6px 20px rgb(0 0 0/.12);font-size:12px;z-index:6;display:flex;flex-direction:column;gap:6px}
+#cp.hidden{display:none}
+#cp canvas{width:100%;aspect-ratio:1;border:1px solid var(--line);border-radius:6px}
+#cp .lvrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#cp button{min-height:30px;padding:2px 10px;font-size:12px}
 #lv .lvrow,#v3 .lvrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #lv button,#v3 button{min-height:30px;padding:2px 10px;font-size:12px}
 #lv input[type=range],#v3 input[type=range]{flex:1;min-width:120px;accent-color:var(--pri)}
@@ -160,6 +165,11 @@ html,body{overscroll-behavior:none}
           <div class="lvrow"><button data-v="top">위</button><button data-v="tilt">비스듬히</button><button data-v="side">옆</button><button data-v="back">뒤</button></div>
           <div class="lvrow chips" id="lvChips"></div>
         </div>
+        <div id="cp" class="hidden">
+          <div class="lvrow"><b>전개도</b><span style="flex:1"></span><button id="cpSave">그림 저장</button><button id="cpClose" class="pri">닫기</button></div>
+          <canvas id="cpCv" width="360" height="360"></canvas>
+          <div class="lvrow" id="cpMsg" style="color:var(--muted)"></div>
+        </div>
         <div id="done" class="hidden"></div>
       </div>
       <aside id="panel">
@@ -183,6 +193,8 @@ html,body{overscroll-behavior:none}
             <button id="gPrev">◀ 이전</button>
             <button id="gDemo">시범 보기</button>
             <button id="gHintBtn">힌트</button>
+            <button id="gCP">전개도</button>
+            <button id="gSheet">도해 저장</button>
           </div>
           <div class="row" style="margin-top:6px">
             <button id="gRedo">다시</button>
@@ -1346,6 +1358,67 @@ function lvOpen(){
 function lvClose(){ if(!LV.on) return; LV.on=false; $('#lv').classList.add('hidden'); $('#tip').classList.remove('hidden'); drag=null; }
 const LVVIEWS={top:[0,0],tilt:[-0.55,0.9],side:[0,1.45],back:[Math.PI-0.55,0.9]};
 $('#gLayer').onclick=lvOpen; $('#fLayer').onclick=lvOpen; $('#lvClose').onclick=lvClose;
+/* ===== 전개도(접기 선 도면) 표시와 도해 저장 ===== */
+const CP={on:false,timer:0};
+function cpSel(p,sel){ if(sel==null) return true; if(typeof sel==='function') return !!sel(p); if(Array.isArray(sel)) return sel.indexOf(p.tag)>=0; return p.tag===sel; }
+function cpSegsForStep(st,s){
+  const L=s&&s._spec&&s._spec.L; if(!L) return null; const segs=[];
+  st.forEach(p=>{
+    if(!p.T||!cpSel(p,s.sel)) return;
+    const sd=q=>(q[0]-L.x)*L.nx+(q[1]-L.y)*L.ny, pts=p.pts, hit=[];
+    for(let i=0;i<pts.length;i++){ const a=pts[i],b=pts[(i+1)%pts.length],da=sd(a),db=sd(b);
+      if(Math.abs(da)<1e-9) hit.push(a); else if(da*db<0){ const t=da/(da-db); hit.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]); } }
+    let best=null,bd=1e-6;
+    for(let i=0;i<hit.length;i++) for(let j=i+1;j<hit.length;j++){ const d=Math.hypot(hit[i][0]-hit[j][0],hit[i][1]-hit[j][1]); if(d>bd){bd=d;best=[hit[i],hit[j]];} }
+    if(!best) return;
+    const iT=invT(p.T); segs.push({sid:p.sid||0,a:ap(iT,best[0]),b:ap(iT,best[1]),dir:s.dir});
+  });
+  return {segs:segs};
+}
+function cpDash(dir){ return dir==='mountain'?[12,4,3,4]:dir==='inside'?[3,5]:dir==='outside'?[14,4,3,4,3,4]:dir==='tuck'?[10,4,2,4]:[8,6]; }
+function cpColor(dir){ return dir==='mountain'?'#2563eb':dir==='inside'?'#16a34a':dir==='outside'?'#9333ea':dir==='tuck'?'#ea580c':'#e11d48'; }
+function cpDraw(){
+  const cv=$('#cpCv'), g=cv.getContext('2d'), W=cv.width, H=cv.height; g.clearRect(0,0,W,H); g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+  if(!G||!G.states||!G.states[G.idx]){ return; }
+  const st=G.states[G.idx], paper=Array.isArray(G.model.paper)?G.model.paper:null;
+  if(!st.length||!st[0].T){ $('#cpMsg').textContent='이 작품은 전개도를 표시할 수 없습니다.'; return; }
+  let sids=[...new Set(st.map(p=>p.sid||0))].sort((a,b)=>a-b);
+  const orig=st.map(p=>({p,poly:p.pts.map(q=>ap(invT(p.T),q))}));
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; orig.forEach(o=>o.poly.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}));
+  if(paper) paper.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);});
+  const bw=x1-x0, off=sid=>sids.indexOf(sid)*(bw*1.12), tw=bw+(sids.length-1)*bw*1.12, th=y1-y0, sc=Math.min((W-24)/tw,(H-24)/th), ox=(W-tw*sc)/2, oy=(H-th*sc)/2;
+  const X=(q,sid)=>[ox+(q[0]-x0+off(sid))*sc, oy+(q[1]-y0)*sc];
+  g.fillStyle='#fffbeb'; g.strokeStyle='#cbd5e1'; g.lineWidth=1;
+  orig.forEach(o=>{ g.beginPath(); o.poly.forEach((q,i)=>{const t=X(q,o.p.sid||0); i?g.lineTo(t[0],t[1]):g.moveTo(t[0],t[1]);}); g.closePath(); g.fill(); g.stroke(); });
+  if(paper){ sids.forEach(sid=>{ g.strokeStyle='#334155'; g.lineWidth=2; g.beginPath(); paper.forEach((q,i)=>{const t=X(q,sid); i?g.lineTo(t[0],t[1]):g.moveTo(t[0],t[1]);}); g.closePath(); g.stroke(); }); }
+  const seg=(s,w,dash)=>{ const a=X(s.a,s.sid),b=X(s.b,s.sid); g.setLineDash(dash); g.strokeStyle=cpColor(s.dir); g.lineWidth=w; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); g.setLineDash([]); };
+  let n=0; (G.cpSegs||[]).forEach((r,k)=>{ if(r&&k<G.idx) r.segs.forEach(s=>{seg(s,2,cpDash(s.dir)); n++;}); });
+  let nxt=null; try{ nxt=cpSegsForStep(st,G.step); }catch(e){}
+  if(nxt) nxt.segs.forEach(s=>seg(s,3.5,[]));
+  $('#cpMsg').textContent='지금까지 접은 선 '+n+'개'+(nxt&&nxt.segs.length?' · 굵은 선은 이번에 접을 선':'')+' · 종이를 펼친 모양입니다.';
+}
+function cpOpen(){ if(!G||mode==='home') return; CP.on=true; $('#cp').classList.remove('hidden'); cpDraw(); clearInterval(CP.timer); CP.timer=setInterval(cpDraw,350); }
+function cpClose(){ CP.on=false; $('#cp').classList.add('hidden'); clearInterval(CP.timer); }
+$('#gCP').onclick=()=>CP.on?cpClose():cpOpen(); $('#cpClose').onclick=cpClose;
+function cpDownload(cv,name){ cv.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); },'image/png'); }
+$('#cpSave').onclick=()=>{ cpDraw(); cpDownload($('#cpCv'),(G.model.id||'origami')+'_전개도.png'); toast('전개도 그림을 저장했습니다'); };
+function wrapKo(g,text,w){ const out=[]; let line=''; for(const ch of text){ if(g.measureText(line+ch).width>w){out.push(line);line=ch;} else line+=ch; } if(line) out.push(line); return out; }
+function sheetSave(){
+  const m=G.model, r=runModel(m); if(!r||r.bad!==-1){ toast('이 작품은 도해를 만들 수 없습니다'); return; }
+  const n=m.steps.length, cols=3, cw=300, ch=380, pad=14, head=60, rows=Math.ceil(n/cols);
+  const cv=document.createElement('canvas'); cv.width=cols*(cw+pad)+pad; cv.height=head+rows*(ch+pad)+pad; const g=cv.getContext('2d');
+  g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); g.fillStyle='#0f766e'; g.font='bold 26px sans-serif'; g.fillText(m.name+' 접는 순서',pad,40);
+  m.steps.forEach((s,i)=>{
+    const x=pad+(i%cols)*(cw+pad), y=head+Math.floor(i/cols)*(ch+pad);
+    g.strokeStyle='#cbd5e1'; g.lineWidth=1; g.strokeRect(x,y,cw,ch);
+    try{ const t=thumbOf(r.states[Math.min(i+1,r.states.length-1)],{front:m.front,back:m.back}); g.drawImage(t,x+10,y+36,cw-20,cw-20); }catch(e){}
+    g.fillStyle='#0f766e'; g.font='bold 18px sans-serif'; g.fillText((i+1)+'단계',x+10,y+24);
+    g.fillStyle='#1e293b'; g.font='14px sans-serif'; wrapKo(g,s.text||'',cw-20).slice(0,4).forEach((ln,k)=>g.fillText(ln,x+10,y+cw+36+k*20));
+  });
+  cpDownload(cv,(m.id||'origami')+'_도해.png'); toast('접는 순서 그림을 저장했습니다');
+}
+$('#gSheet').onclick=sheetSave;
+
 $('#lvGap').oninput=e=>{ LV.gap=e.target.value/100; };
 $('#lvGlass').onclick=()=>{ LV.glass=!LV.glass; $('#lvGlass').classList.toggle('on',LV.glass); };
 document.querySelectorAll('#lv [data-v]').forEach(b=>b.onclick=()=>{ const v=LVVIEWS[b.dataset.v]; LV.tw={yaw:v[0],pitch:v[1]}; });
@@ -1692,7 +1765,7 @@ function loadStep(i){
   say(s.text);
 }
 function stepDone(){
-  const s=G.step; G.states[G.idx+1]=cloneStack(stack); G.busy=true;
+  const s=G.step; try{ const r=cpSegsForStep(G.states[G.idx],s); if(r){ (G.cpSegs=G.cpSegs||[])[G.idx]=r; } }catch(e){} G.states[G.idx+1]=cloneStack(stack); G.busy=true;
   if(!G.custom) G.stars++;
   const next=()=>{ if(G.idx+1<G.model.steps.length) loadStep(G.idx+1); };
   setTimeout(next,350);
