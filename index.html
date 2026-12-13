@@ -418,6 +418,22 @@ function underStack(st,s){
   out.splice(at<0?0:at,0,...ins);
   return out;
 }
+/* 펴기: 지금 접힌 조각들을 이전 상태(ref)의 배치로 되돌리되, 접어서 생긴 선은 조각 경계로 남깁니다 */
+function restoreStack(cur,ref){
+  const refO=ref.map(q=>q.T?q.pts.map(pt=>ap(invT(q.T),pt)):null);
+  const out=[];
+  cur.forEach(p=>{
+    if(!p.T) return;
+    const iT=invT(p.T), op=p.pts.map(pt=>ap(iT,pt));
+    const c=[op.reduce((a,b)=>a+b[0],0)/op.length, op.reduce((a,b)=>a+b[1],0)/op.length];
+    let qi=-1;
+    for(let i=0;i<ref.length;i++){ if((ref[i].sid||0)===(p.sid||0)&&refO[i]&&inPoly(c,refO[i],1e-7)){ qi=i; break; } }
+    if(qi<0) return; const q=ref[qi], M=pt=>ap(q.T,ap(iT,pt));
+    out.push({qi,piece:{pts:op.map(pt=>ap(q.T,pt)),side:q.side,tag:q.tag,cs:(p.cs||[]).map(g=>({a:M(g.a),b:M(g.b),k:g.k})),T:q.T,sid:p.sid}});
+  });
+  out.sort((a,b)=>a.qi-b.qi);
+  return out.map(o=>o.piece);
+}
 function placeStack(st,s){
   if(s.under) return underStack(st,s);
   const f=selOf(s.sel)||(()=>true), mv=[], rest=[];
@@ -497,7 +513,7 @@ const MODELS=[
      line:{a:[0.55,0],b:[0.982,0.432],from:[1.3,0.05]},dir:'valley',sel:'T'},
     {type:'finish',text:'얼굴을 그려 넣으면 강아지 완성. 완성 버튼을 눌러 보세요.'}
    ]},
- { id:'boat', name:'종이배(모자)', emoji:'⛵', level:2, tech:'골·산접기 · 뒤집기', time:'6분', front:'#38bdf8', back:'#fffaf0',
+ { id:'boat', name:'종이배 (모자에서 배로)', emoji:'⛵', level:2, tech:'골·산접기 · 마름모로 펴기', time:'8분', front:'#38bdf8', back:'#fffaf0',
    paper:rectPts(1,1.414),
    steps:[
     {type:'fold',text:'종이를 세로로 놓고, 위쪽 절반을 아래로 접어 반으로 만듭니다.',hint:'가로로 놓인 가운데 선을 따라 접습니다. 접힌 쪽이 위로 갑니다.',
@@ -511,9 +527,18 @@ const MODELS=[
     {type:'flip',text:'종이를 뒤집습니다.'},
     {type:'fold',text:'이번에도 아래쪽 띠 한 장을 위로 접어 올립니다.',hint:'앞쪽과 똑같이 가로로 접어 올립니다.',
      line:{a:[-1,1],b:[1,1],from:[0,1.3]},dir:'valley',sel:'B'},
-    {type:'finish',text:'양쪽 아래 모서리를 잡고 벌려 열면 모자 모양이 됩니다. 그 다음 양쪽을 당겨 배로 만듭니다.'}
+    {type:'build',label:'열어서 마름모로 펴기',text:'모자 모양으로 만든 종이의 아래 입구를 벌려 납작하게 눌러 폅니다. 위가 뾰족한 마름모(정사각형) 모양이 됩니다.',make:()=>{ const mk=(pts,side,tag)=>({pts:pts,side:side,tag:tag,cs:[],sid:0});
+      return [mk([[0,0],[-1,1],[1,1]],0,'B'),mk([[-1,1],[1,1],[0,2]],1,'B'),mk([[0,0],[-1,1],[1,1]],1,'F'),mk([[-1,1],[1,1],[0,2]],0,'F')]; }},
+    {type:'fold',text:'앞쪽 한 장의 아래 꼭짓점을 위 꼭짓점에 맞춰 위로 접어 올립니다.',hint:'마름모 가운데를 가로지르는 선입니다. 앞쪽 한 장만 올라갑니다.',
+     line:{a:[-3,1],b:[3,1],from:[0,1.7]},dir:'valley',sel:'F'},
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    {type:'fold',text:'뒤쪽 한 장도 아래 꼭짓점을 위 꼭짓점에 맞춰 위로 접어 올립니다.',hint:'앞쪽과 똑같이 가운데 가로선에서 접습니다.',
+     line:{a:[-3,1],b:[3,1],from:[0,1.7]},dir:'valley',sel:'B'},
+    {type:'build',label:'다시 열어 마름모로 펴기',text:'작은 삼각형이 된 종이의 아래 입구를 다시 벌려 납작하게 눌러 폅니다. 한 번 더 작은 마름모가 됩니다.',make:()=>{ const mk=(pts,side,tag)=>({pts:pts,side:side,tag:tag,cs:[],sid:0});
+      return [mk([[0,0.2],[-0.8,1],[0.8,1]],0,'B'),mk([[-0.8,1],[0.8,1],[0,1.8]],0,'B'),mk([[0,0.2],[-0.8,1],[0.8,1]],0,'F'),mk([[-0.8,1],[0.8,1],[0,1.8]],0,'F')]; }},
+    {type:'finish',text:'마름모 위쪽 두 꼭짓점을 양손으로 잡고 천천히 양옆으로 벌리면 가운데가 열려 입체 종이배가 됩니다. 이 앱은 납작하게 접는 과정까지 보여 주며, 아래 그림이 벌린 뒤의 완성 모습입니다.'}
    ]},
- { id:'plane', name:'종이비행기', emoji:'✈️', level:2, tech:'골·산접기', time:'6분', front:'#3b82f6', back:'#fffaf0',
+ { id:'plane', name:'종이비행기 (클래식 다트)', emoji:'✈️', level:2, tech:'골·산접기', time:'6분', front:'#3b82f6', back:'#fffaf0',
    paper:rectPts(1,H),
    steps:[
     {type:'crease',text:'종이를 세로로 놓고 가운데를 반으로 접었다 펴서 세로 접는 선을 만듭니다.',hint:'왼쪽을 오른쪽으로 접었다가 다시 폅니다.',
@@ -533,7 +558,8 @@ const MODELS=[
     {type:'flip',text:'종이를 뒤집습니다.'},
     {type:'fold',text:'반대쪽 날개도 똑같이 접습니다.',hint:'앞쪽 날개와 같은 모양이 되도록 접습니다.',
      line:st=>{const b=bbox(st),s=b.minx+b.maxx;return {a:[s,-H],b:[s-WX,H],from:[s-0.9,H-0.05]};},dir:'valley',sel:'L'},
-    {type:'finish',text:'두 날개를 양쪽으로 펴면 종이비행기 완성. 완성 버튼을 눌러 날려 보세요.'}
+    {type:'unfold',to:5,label:'날개 펴기',text:'접은 날개를 양쪽으로 활짝 펴서 수평으로 놓습니다. 위에서 본 클래식 종이비행기 모양이 됩니다.'},
+    {type:'finish',text:'클래식 종이비행기(다트형) 완성. 날개를 살짝 위로 꺾어 수평이 되게 쥐고 앞으로 던져 보세요. 뾰족한 머리 끝에서 날개 접은 선까지 이어진 선이 보입니다.'}
    ]},
  { id:'practice', name:'역접기 연습', emoji:'🐦', level:2, tech:'안쪽·바깥 역접기', time:'4분', front:'#22c55e', back:'#fffaf0',
    paper:rectPts(2.6,0.5),
@@ -995,6 +1021,16 @@ const MODELS=[
 /*MODELS_END*/
 ];
 
+
+/* 윙렛 종이비행기: 클래식 다트에 날개 끝 접기를 더한 변형 */
+(function(){
+  const base=MODELS.find(m=>m.id==='plane'); if(!base) return;
+  const st=base.steps.slice(0,-1), fin=base.steps[base.steps.length-1];
+  const tip=(sg,nm)=>({type:'fold',text:nm+' 날개 끝을 위로 세워 접어 윙렛(날개 끝 세움)을 만듭니다.',hint:'날개 바깥쪽 가장자리에서 조금 안쪽의 세로선입니다. 날개 끝 삼각형이 위로 접힙니다.',
+    line:{a:[sg*0.72,-3],b:[sg*0.72,3],from:[sg*0.88,H-0.1]},dir:'valley'});
+  MODELS.splice(MODELS.indexOf(base)+1,0,Object.assign({},base,{id:'plane2',name:'윙렛 종이비행기 (글라이더)',emoji:'🛩️',level:3,time:'8분',front:'#f97316',back:'#fffaf0',tech:'다트 접기 · 날개 끝 접기',
+    steps:[...st,tip(-1,'왼쪽'),tip(1,'오른쪽'),{type:'finish',text:'윙렛 종이비행기 완성. 날개 끝을 위로 세운 덕분에 곧게 멀리 납니다. 날개를 수평으로 쥐고 부드럽게 던져 보세요.'}]}));
+})();
 /* 학: 사각주머니 → 새 기본형(꽃잎접기) → 다리 좁히기 → 목·꼬리 역접기.
    link:true 는 움직이는 조각과 종이로 이어진 조각이 함께 접히는 '연결 접기' 입니다. */
 function craneSteps(){
@@ -1381,7 +1417,7 @@ function cpDraw(){
   const cv=$('#cpCv'), g=cv.getContext('2d'), W=cv.width, H=cv.height; g.clearRect(0,0,W,H); g.fillStyle='#fff'; g.fillRect(0,0,W,H);
   if(!G||!G.states||!G.states[G.idx]){ return; }
   const st=G.states[G.idx], paper=Array.isArray(G.model.paper)?G.model.paper:null;
-  if(!st.length||!st[0].T){ $('#cpMsg').textContent='이 작품은 전개도를 표시할 수 없습니다.'; return; }
+  if(!st.length||!st[0].T||G.model.steps.slice(0,G.idx).some(q=>q.type==='build')){ $('#cpMsg').textContent='이 단계에서는 전개도를 표시할 수 없습니다.'; return; }
   let sids=[...new Set(st.map(p=>p.sid||0))].sort((a,b)=>a-b);
   const orig=st.map(p=>({p,poly:p.pts.map(q=>ap(invT(p.T),q))}));
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; orig.forEach(o=>o.poly.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}));
@@ -1481,6 +1517,8 @@ function v3Actions(){
         st=addFold(st,mkLine(ln.a,ln.b,ln.from),{dir:s.dir,crease:s.type==='crease',sel:s.sel,tagMoved:s.tagMoved,tagStat:s.tagStat,approx:s.squash,link:s.link});
         for(const t of chainOf(s)){ if(!ok) break; const l2=typeof t.line==='function'?t.line(st):t.line; st=addFold(st,mkLine(l2.a,l2.b,l2.from),{dir:t.dir,sel:t.sel,tagMoved:t.tagMoved,tagStat:t.tagStat,approx:s.squash,link:t.link}); } }
       else if(s.type==='place'){ const after=placeStack(st,s); acts.push({kind:'jump',before:st,after,lv:levelsOf(st)}); st=after; }
+      else if(s.type==='build'){ const after=s.make(st); acts.push({kind:'jump',before:st,after,lv:levelsOf(st)}); st=after; }
+      else if(s.type==='unfold'){ const after=restoreStack(st,G.states[s.to]); acts.push({kind:'jump',before:st,after,lv:levelsOf(st)}); st=after; }
       else if(s.type==='flip'){ const after=s.rot?rotStack(st,s.rot):flipStack(st); acts.push({kind:s.rot?'rot':'flip',deg:s.rot||0,before:st,after,lv:levelsOf(st)}); st=after; } }
   } else if(mode==='free'&&F){
     let st=F.hist[0];
@@ -1644,7 +1682,7 @@ const CATS=[
 ];
 const CAT_OF={practice:'basic',pocket:'basic',book:'basic',letter3:'basic',accordion:'basic',cushion:'basic',
  dog:'animal',cat:'animal',mouse:'animal',bear:'animal',pig:'animal',panda:'animal',horse:'animal',swan:'animal',dino:'animal',frog:'animal',cicada:'animal',tiger:'animal',giraffe:'animal',crane:'animal',duck:'animal',penguin:'animal',lion:'animal',elephant:'animal',
- boat:'ride',plane:'ride',jet:'ride',car:'ride',bus:'ride',
+ boat:'ride',plane:'ride',plane2:'ride',jet:'ride',car:'ride',bus:'ride',
  house:'life',house2:'life',envelope:'life',pencil:'life',
  icecream:'food',melon:'food',pizza:'food',carrot:'food',apple:'food',
  kite:'play',ddakji:'play',shuriken:'play',shield:'play',kabuto:'play',ball:'play',
@@ -1663,6 +1701,8 @@ function runModel(m){
       if(!ns) return {states:out,bad:out.length-1};
       st=ns;
     } else if(s.type==='place'){ st=placeStack(st,s);
+    } else if(s.type==='build'){ st=s.make(st);
+    } else if(s.type==='unfold'){ st=restoreStack(st,out[s.to]);
     } else if(s.type==='flip'){ st=s.rot?rotStack(st,s.rot):flipStack(st); if(s.retag){ const n=st.length; st=st.map((p,i)=>({...p,tag:i>=n/2?'F':'B'})); } }
     out.push(cloneStack(st));
   }
@@ -1756,7 +1796,7 @@ function loadStep(i){
   $('#gDots').innerHTML=steps.map((_,k)=>`<i class="${k<i?'d':k===i?'c':''}"></i>`).join('');
   $('#gText').textContent=s.text;
   $('#gHint').classList.add('hidden');
-  $('#gFlip').classList.toggle('hidden',s.type!=='flip'&&s.type!=='place'); $('#gFlip').textContent=s.type==='place'?(s.label||'놓기'):s.rot?'회전':'뒤집기';
+  $('#gFlip').classList.toggle('hidden',s.type!=='flip'&&s.type!=='place'&&s.type!=='unfold'&&s.type!=='build'); $('#gFlip').textContent=(s.type==='place'||s.type==='unfold'||s.type==='build')?(s.label||(s.type==='unfold'?'펴기':'놓기')):s.rot?'회전':'뒤집기';
   $('#gFinish').classList.toggle('hidden',s.type!=='finish'||G.custom);
   $('#gHintBtn').disabled=!s.hint; $('#gDemo').disabled=!(s.type==='fold'||s.type==='crease');
   $('#gPrev').disabled=i===0;
@@ -1783,7 +1823,7 @@ function showDone(){
   say(m.name+' 완성');
 }
 $('#gFinish').onclick=()=>{ if(!G.states[G.idx+1]) G.states[G.idx+1]=cloneStack(stack); showDone(); };
-$('#gFlip').onclick=()=>{ if(anim||G.busy) return; if(G.step.type==='place'){ stack=placeStack(stack,G.step); fitCamera(false); stepDone(); return; } beginFlip(ok=>{ if(ok) stepDone(); },G.step.rot,G.step.retag); };
+$('#gFlip').onclick=()=>{ if(anim||G.busy) return; if(G.step.type==='build'){ stack=G.step.make(stack); fitCamera(false); stepDone(); return; } if(G.step.type==='unfold'){ stack=restoreStack(stack,G.states[G.step.to]); fitCamera(false); stepDone(); return; } if(G.step.type==='place'){ stack=placeStack(stack,G.step); fitCamera(false); stepDone(); return; } beginFlip(ok=>{ if(ok) stepDone(); },G.step.rot,G.step.retag); };
 $('#gPrev').onclick=()=>{ if(G.idx>0) loadStep(G.idx-1); };
 $('#gRedo').onclick=()=>{ loadStep(G.idx); };
 $('#gHintBtn').onclick=()=>{ const h=$('#gHint'); h.textContent=(G.step.hint||''); h.classList.toggle('hidden'); hintOverlay=240; };
@@ -1799,6 +1839,8 @@ function autoStep(){
   const nxt=()=>{ G.states[G.idx+1]=cloneStack(stack); if(G.idx+1<G.model.steps.length){ const was=G.auto; loadStep(G.idx+1); G.auto=was; setTimeout(autoStep,600); } else { G.auto=false; $('#gAuto').textContent='자동 재생'; } };
   if(s.type==='fold'||s.type==='crease'){ const a=beginFold(s._spec,0,false); if(!a){G.auto=false;return;} a.target=Math.PI; a.done=ok=>afterFold(s,ok&&G&&G.auto,()=>{ if(G&&G.auto) nxt(); }); }
   else if(s.type==='place'){ stack=placeStack(stack,s); fitCamera(false); setTimeout(()=>{ if(G&&G.auto) nxt(); },500); }
+  else if(s.type==='build'){ stack=s.make(stack); fitCamera(false); setTimeout(()=>{ if(G&&G.auto) nxt(); },500); }
+  else if(s.type==='unfold'){ stack=restoreStack(stack,G.states[s.to]); fitCamera(false); setTimeout(()=>{ if(G&&G.auto) nxt(); },500); }
   else if(s.type==='flip'){ beginFlip(ok=>{ if(ok&&G&&G.auto) nxt(); },s.rot,s.retag); }
   else { G.auto=false; $('#gAuto').textContent='자동 재생'; }
 }
@@ -1883,16 +1925,40 @@ function guideUp(){
    ===================================================================== */
 let sceneRAF=0, sceneState={};
 function stopScene(){ cancelAnimationFrame(sceneRAF); sceneRAF=0; }
+
+/* 장면용 그림: 입체감 있는 종이비행기·종이배 */
+function shade(c,k){ const n=parseInt(c.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255,f=v=>Math.max(0,Math.min(255,Math.round(v*k+(k>1?(255-v)*(k-1)*0.0:0)))); return 'rgb('+f(r)+','+f(g)+','+f(b)+')'; }
+function poly(gc,pts,fill,stroke){ gc.beginPath(); pts.forEach((p,i)=>i?gc.lineTo(p[0],p[1]):gc.moveTo(p[0],p[1])); gc.closePath(); gc.fillStyle=fill; gc.fill(); gc.strokeStyle=stroke||'rgba(15,23,42,.35)'; gc.lineWidth=1; gc.lineJoin='round'; gc.stroke(); }
+function drawPaperPlane(gc,front,back){
+  const N=[64,0], tipL=[-44,-40], tipR=[-44,40], rl=[-48,-4], rr=[-48,4], cl=[-48,-16], cr=[-48,16];
+  gc.save(); gc.shadowColor='rgba(15,23,42,.22)'; gc.shadowBlur=14; gc.shadowOffsetY=18;
+  poly(gc,[N,tipL,rl],shade(front,0.82)); poly(gc,[N,tipR,rr],shade(front,0.66)); gc.restore();
+  const g1=gc.createLinearGradient(0,-40,0,0); g1.addColorStop(0,shade(front,1.0)); g1.addColorStop(1,shade(front,0.88));
+  poly(gc,[N,tipL,cl],g1); const g2=gc.createLinearGradient(0,40,0,0); g2.addColorStop(0,shade(front,0.78)); g2.addColorStop(1,shade(front,0.7));
+  poly(gc,[N,tipR,cr],g2);
+  poly(gc,[N,cl,rl],'#ffffff'); poly(gc,[N,cr,rr],'#dbe3ef');
+  gc.strokeStyle='rgba(15,23,42,.5)'; gc.lineWidth=1.6; gc.beginPath(); gc.moveTo(N[0],N[1]); gc.lineTo(-48,0); gc.stroke();
+  poly(gc,[[64,0],[-48,-4],[-48,4]],'rgba(255,255,255,.55)','rgba(15,23,42,.25)');
+}
+function drawPaperBoat(gc,front,back){
+  gc.save(); gc.shadowColor='rgba(15,23,42,.25)'; gc.shadowBlur=12; gc.shadowOffsetY=10;
+  const hull=gc.createLinearGradient(0,-8,0,30); hull.addColorStop(0,shade(front,1.0)); hull.addColorStop(1,shade(front,0.72));
+  poly(gc,[[-96,-8],[96,-8],[66,30],[-66,30]],hull); gc.restore();
+  poly(gc,[[-96,-8],[96,-8],[84,-15],[-84,-15]],'#fffaf0');
+  poly(gc,[[-84,-15],[0,-84],[0,-15]],'#ffffff'); poly(gc,[[0,-84],[84,-15],[0,-15]],'#dce5f2');
+  gc.strokeStyle='rgba(15,23,42,.35)'; gc.lineWidth=1.4; gc.beginPath(); gc.moveTo(0,-84); gc.lineTo(0,-15); gc.stroke();
+  poly(gc,[[-66,30],[66,30],[60,34],[-60,34]],shade(front,0.6));
+}
 function tri(gc,pts,col){ gc.beginPath(); pts.forEach((p,i)=>i?gc.lineTo(p[0],p[1]):gc.moveTo(p[0],p[1])); gc.closePath(); gc.fillStyle=col; gc.fill(); gc.strokeStyle='rgba(0,0,0,.25)'; gc.lineWidth=1.2; gc.stroke(); }
 function startScene(m,finalStack){
   const c=$('#sceneCv'), gc=c.getContext('2d'); const r=c.getBoundingClientRect();
   c.width=r.width*DPR; c.height=r.height*DPR; gc.setTransform(DPR,0,0,DPR,0,0);
   const W=r.width,Hh=r.height; let t=0; sceneState={x:-60,y:Hh*0.6,vx:0,launched:false};
   const launch=()=>{ sceneState={x:30,y:Hh*0.65,vx:2.6,vy:-1.1,launched:true,t:0}; };
-  c.onclick=launch; if(m.id==='plane'||m.id==='jet') launch();
+  c.onclick=launch; if(m.id==='plane'||m.id==='plane2'||m.id==='jet') launch();
   const loopS=()=>{
     t+=0.03; gc.clearRect(0,0,W,Hh);
-    if(m.id==='plane'||m.id==='jet'){
+    if(m.id==='plane'||m.id==='plane2'||m.id==='jet'){
       const gr=gc.createLinearGradient(0,0,0,Hh); gr.addColorStop(0,'#bfe6ff'); gr.addColorStop(1,'#f4fbff'); gc.fillStyle=gr; gc.fillRect(0,0,W,Hh);
       gc.fillStyle='#fff'; [[.2,.25],[.55,.15],[.8,.35]].forEach(([a,b],i)=>{ const x=((a*W+t*(10+i*6))%(W+120))-60; gc.beginPath(); gc.arc(x,b*Hh,18,0,7); gc.arc(x+20,b*Hh+4,14,0,7); gc.arc(x-18,b*Hh+5,13,0,7); gc.fill(); });
       const s=sceneState; if(s.launched){ s.x+=s.vx; s.y+=s.vy+Math.sin(t*3)*0.6; s.vy+=0.012; if(s.y>Hh-30){ s.vy=-Math.abs(s.vy)*0.6; s.y=Hh-30; } if(s.x>W+60){ s.x=-50; s.y=Hh*0.5+Math.random()*40; s.vy=-0.4; } }
@@ -1903,7 +1969,7 @@ function startScene(m,finalStack){
         drawStackTo(gc,finalStack,(x,y)=>[-(y-cy)*k*0.5,(x-cx)*k*0.5],{front:m.front,back:m.back},0);
         gc.fillStyle='#7dd3fc'; gc.beginPath(); gc.ellipse(8,0,9,4,0,0,7); gc.fill();
         gc.fillStyle='#f97316'; tri(gc,[[-48,-3],[-64-Math.random()*10,0],[-48,3]],'#f97316'); }
-      else { tri(gc,[[48,0],[-38,-12],[-38,8]],m.front); tri(gc,[[34,-1],[-30,-30],[-38,-12]],'#fffaf0'); tri(gc,[[34,2],[-26,22],[-38,8]],'#e8eefc'); }
+      else { drawPaperPlane(gc,m.front,m.back); }
       gc.restore();
       gc.fillStyle='#5b6b7b'; gc.font='13px sans-serif'; gc.fillText('그림을 눌러 다시 날려 보세요.',10,Hh-8);
     } else if(m.id==='boat'){
@@ -1911,8 +1977,8 @@ function startScene(m,finalStack){
       gc.fillStyle='#ffd34e'; gc.beginPath(); gc.arc(W*.82,Hh*.2,22,0,7); gc.fill();
       const bx=W/2+Math.sin(t*0.7)*40, by=Hh*.55+Math.sin(t*2)*5;
       gc.save(); gc.translate(bx,by); gc.rotate(Math.sin(t*2)*0.05);
-      tri(gc,[[-80,-8],[-30,-62],[0,-8]],'#fffaf0'); tri(gc,[[0,-8],[30,-62],[80,-8]],m.front);
-      gc.beginPath(); gc.moveTo(-90,-8); gc.lineTo(90,-8); gc.lineTo(62,28); gc.lineTo(-62,28); gc.closePath(); gc.fillStyle=m.front; gc.fill(); gc.strokeStyle='rgba(0,0,0,.25)'; gc.stroke(); gc.restore();
+      drawPaperBoat(gc,m.front,m.back);
+      gc.restore();
       gc.strokeStyle='#ffffffaa'; gc.lineWidth=3; for(let k=0;k<4;k++){ gc.beginPath(); for(let x=0;x<=W;x+=8){ const y=Hh*.6+k*22+Math.sin(x/22+t*2+k)*4; x?gc.lineTo(x,y):gc.moveTo(x,y); } gc.stroke(); }
     } else if(m.id==='dog'){
       gc.fillStyle='#eef1f3'; gc.fillRect(0,0,W,Hh);
