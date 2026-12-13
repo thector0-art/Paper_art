@@ -125,6 +125,12 @@ input[type=text]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid 
 header{padding-top:calc(6px + env(safe-area-inset-top))}
 #panel,#stage.free #panel{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 html,body{overscroll-behavior:none}
+.summary{margin:6px 0 10px;font-size:13px;color:var(--muted)}.summary b{color:var(--pri);font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg,#eef1f3) 80%,transparent);-webkit-overflow-scrolling:touch}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:13px;color:#3a3f45;display:flex;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+.chip i{font-style:normal;font-size:11px;background:#eef1f3;border-radius:999px;padding:1px 7px;color:var(--muted)}
+.chip.on{background:var(--pri,#2f6f73);border-color:var(--pri,#2f6f73);color:#fff}.chip.on i{background:rgb(255 255 255/.25);color:#fff}
+#home h2.cath{margin-top:22px;font-size:16px}.cath .ci{font-size:20px}
 </style>
 </head>
 <body>
@@ -726,6 +732,61 @@ const MODELS=[
     {type:'fold',text:'아래쪽 가장자리를 조금 위로 접어 집의 바닥 둘레를 만듭니다.',hint:'아래 변과 나란한 가로선입니다.',line:{a:[-3,0.8],b:[3,0.8],from:[0,1]},dir:'valley'},
     {type:'finish',text:'지붕이 뾰족한 집 모양 완성. 문과 창문을 그려 넣어 보세요.'}
    ]},
+
+ { id:'book', name:'책 접기 (반으로 접기)', emoji:'📘', level:1, time:'2분', front:'#60a5fa', back:'#fffaf0', tech:'반으로 접기',
+   paper:rectPts(1,1.3),
+   steps:[
+    {type:'fold',text:'왼쪽 절반을 뒤로 접어 반으로 만듭니다. (산접기) 모서리를 정확히 맞추는 것이 중요합니다.',hint:'가운데 세로선이 접는 선입니다. 파란 표지가 앞에 남습니다.',line:{a:[0,-2],b:[0,2],from:[-0.5,0]},dir:'mountain'},
+    {type:'fold',text:'아래쪽 절반을 뒤로 접어 작은 수첩 모양을 만듭니다. (산접기)',hint:'가운데 가로선이 접는 선입니다.',line:{a:[-3,0],b:[3,0],from:[0.5,0.8]},dir:'mountain'},
+    {type:'finish',text:'작은 수첩 완성. 반으로 접는 기본 동작을 익히는 작품입니다.'}
+   ]},
+ { id:'letter3', name:'편지 3단 접기', emoji:'📨', level:1, time:'2분', front:'#fde68a', back:'#fb7185', tech:'삼등분 접기',
+   paper:rectPts(1,1.4),
+   steps:[
+    {type:'fold',text:'아래쪽 3분의 1을 위로 접어 올립니다.',hint:'종이 높이를 3등분했을 때 아래 선이 접는 선입니다.',line:{a:[-3,1.4-2.8/3],b:[3,1.4-2.8/3],from:[0,1.3]},dir:'valley'},
+    {type:'fold',text:'위쪽 3분의 1을 아래로 접어 덮습니다. 종이가 세 겹이 됩니다.',hint:'위쪽 3등분 선이 접는 선입니다.',line:{a:[-3,-1.4+2.8/3],b:[3,-1.4+2.8/3],from:[0,-1.3]},dir:'valley'},
+    {type:'finish',text:'편지 3단 접기 완성. 같은 폭으로 세 번 겹치는 접기는 편지와 포스터 접기에 많이 씁니다.'}
+   ]},
+ { id:'accordion', name:'계단 접기 (아코디언)', emoji:'🪗', level:2, time:'3분', front:'#34d399', back:'#fffaf0', tech:'골·산접기 번갈아 접기',
+   paper:rectPts(1.2,1),
+   steps:[
+    {type:'fold',text:'왼쪽 4분의 1을 오른쪽으로 접습니다. (골접기)',hint:'왼쪽에서 4분의 1 지점의 세로선입니다.',line:{a:[-0.6,-2],b:[-0.6,2],from:[-1.0,0]},dir:'valley'},
+    {type:'fold',text:'접힌 부분을 뒤쪽으로 접어 넘깁니다. (산접기) 지그재그가 만들어집니다.',hint:'가운데 세로선입니다. 앞으로 접은 방향과 반대로 접습니다.',line:{a:[0,-2],b:[0,2],from:[-0.3,0]},dir:'mountain'},
+    {type:'fold',text:'다시 앞으로 접습니다. (골접기) 네 칸의 계단 모양이 됩니다.',hint:'오른쪽 4분의 1 지점의 세로선입니다.',line:{a:[0.6,-2],b:[0.6,2],from:[0.3,0]},dir:'valley'},
+    {type:'finish',text:'계단 접기 완성. 골과 산을 번갈아 접는 것은 부채, 스프링, 종이 장식의 기본입니다.'}
+   ]},
+ { id:'pencil', name:'연필', emoji:'✏️', level:1, time:'3분', front:'#facc15', back:'#fde68a', tech:'골접기 · 뾰족하게 접기',
+   paper:rectPts(0.5,2.2),
+   steps:[
+    {type:'fold',text:'오른쪽 위 모서리를 안쪽으로 접어 연필심 쪽을 뾰족하게 만듭니다.',hint:'위쪽 변 가운데에서 오른쪽 변으로 내려가는 45° 선입니다.',line:{a:[0,-2.2],b:[0.5,-1.7],from:[0.45,-2.15]},dir:'valley'},
+    {type:'fold',text:'왼쪽 위 모서리도 같은 방법으로 접습니다. 나무색 삼각형이 나타납니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[0,-2.2],b:[-0.5,-1.7],from:[-0.45,-2.15]},dir:'valley'},
+    {type:'fold',text:'맨 아래를 조금 접어 올려 지우개 쪽을 만듭니다.',hint:'아래 변과 나란한 가로선입니다.',line:{a:[-2,1.8],b:[2,1.8],from:[0,2.1]},dir:'valley'},
+    {type:'finish',text:'뾰족한 연필 완성. 노란 몸통과 나무색 끝이 연필처럼 보입니다.'}
+   ]},
+ { id:'shield', name:'방패', emoji:'🛡️', level:2, time:'3분', front:'#3b82f6', back:'#e2e8f0', tech:'산접기로 모서리 접기',
+   paper:rectPts(1,1),
+   steps:[
+    {type:'fold',text:'왼쪽 아래 모서리를 뒤로 접어 방패의 뾰족한 아래쪽 한쪽을 만듭니다.',hint:'왼쪽 변 아래쪽에서 아래 변 가운데로 가는 선입니다. 뒤쪽으로 접습니다.',line:{a:[-1,0.1],b:[0,1],from:[-0.9,0.9]},dir:'mountain'},
+    {type:'fold',text:'오른쪽 아래 모서리도 뒤로 접습니다. 아래가 뾰족한 모양이 됩니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[1,0.1],b:[0,1],from:[0.9,0.9]},dir:'mountain'},
+    {type:'fold',text:'왼쪽 위 모서리를 조금 뒤로 접어 둥글게 다듬습니다.',hint:'위쪽 모서리를 살짝 자르듯 접습니다.',line:{a:[-1,-0.65],b:[-0.65,-1],from:[-0.95,-0.95]},dir:'mountain'},
+    {type:'fold',text:'오른쪽 위 모서리도 똑같이 접습니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[1,-0.65],b:[0.65,-1],from:[0.95,-0.95]},dir:'mountain'},
+    {type:'finish',text:'방패 완성. 앞면의 색이 방패 면이 됩니다. 가운데에 무늬를 그려 넣어 보세요.'}
+   ]},
+ { id:'icecream', name:'아이스크림', emoji:'🍦', level:2, time:'3분', front:'#f472b6', back:'#fcd34d', tech:'연 모양 접기(22.5°)',
+   paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],
+   steps:[
+    {type:'fold',text:'마름모로 놓고, 왼쪽 아래 변을 가운데 세로선에 맞춰 접습니다.',hint:'아래 꼭짓점에서 시작해 위로 올라가는 비스듬한 선입니다.',line:{a:[0,R2],b:[-0.3827*3,R2-0.9239*3],from:[-1.2,0]},dir:'valley'},
+    {type:'fold',text:'오른쪽 아래 변도 가운데 선에 맞춰 접습니다. 콘 모양이 나타납니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[0,R2],b:[0.3827*3,R2-0.9239*3],from:[1.2,0]},dir:'valley'},
+    {type:'fold',text:'위쪽 꼭짓점을 뒤로 조금 접어 아이스크림 윗부분을 동그랗게 다듬습니다.',hint:'위 꼭짓점 가까운 가로선입니다. 뒤쪽으로 접습니다.',line:{a:[-3,-1.1],b:[3,-1.1],from:[0,-1.3]},dir:'mountain'},
+    {type:'finish',text:'아이스크림 콘 완성. 분홍색 아이스크림이 노란 콘 위에 올라간 모양입니다.'}
+   ]},
+ { id:'melon', name:'수박 한 조각', emoji:'🍉', level:1, time:'2분', front:'#ef4444', back:'#16a34a', tech:'산접기 · 띠 접기',
+   paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],
+   steps:[
+    {type:'fold',text:'마름모의 위쪽 절반을 뒤로 접어 넘깁니다. (산접기) 아래가 뾰족한 삼각형이 됩니다.',hint:'가운데 가로선이 접는 선입니다. 빨간 면이 앞에 남습니다.',line:{a:[-3,0],b:[3,0],from:[0,-1]},dir:'mountain',tagMoved:'B',tagStat:'F'},
+    {type:'fold',text:'앞쪽 한 겹의 위쪽 가장자리를 조금 아래로 접어 초록 껍질을 만듭니다.',hint:'위쪽 변과 나란한 가로선입니다. 앞쪽 한 겹만 접으면 초록 띠가 나타납니다.',line:{a:[-3,0.25],b:[3,0.25],from:[0,0.0]},dir:'valley',sel:'F'},
+    {type:'finish',text:'수박 한 조각 완성. 까만 씨앗을 그려 넣어 보세요.'}
+   ]},
 ];
 /* 사각주머니 만들기 공통 단계 */
 function pocketSteps(){
@@ -1188,6 +1249,23 @@ function goHome(){ anim=null; drag=null; G=null; F=null; $('#title').textContent
 function loadWorks(){ try{return JSON.parse(store.get('origami_works')||'[]');}catch(e){return [];} }
 function saveWorks(w){ store.set('origami_works',JSON.stringify(w)); }
 const LEVELS=['','입문','초급','중급','고급','상급'];
+/* 카테고리: 메인 화면에서 작품을 종류별로 묶어 보여 줍니다 */
+const CATS=[
+ {id:'basic',icon:'🌱',name:'기본기 익히기',desc:'접기 동작을 하나씩 연습합니다'},
+ {id:'animal',icon:'🐾',name:'동물·곤충',desc:'동물과 곤충을 접어 봅니다'},
+ {id:'ride',icon:'✈️',name:'탈것·비행',desc:'배, 비행기처럼 움직이는 것'},
+ {id:'life',icon:'🏠',name:'생활·음식·소품',desc:'집, 편지, 음식, 학용품'},
+ {id:'play',icon:'🎯',name:'놀이·무기·장난감',desc:'딱지, 표창, 방패, 투구'},
+ {id:'adv',icon:'🎈',name:'도전 작품',desc:'접기 기술을 모아 만드는 입체 작품'}
+];
+const CAT_OF={practice:'basic',pocket:'basic',book:'basic',letter3:'basic',accordion:'basic',cushion:'basic',
+ dog:'animal',swan:'animal',dino:'animal',frog:'animal',cicada:'animal',
+ boat:'ride',plane:'ride',jet:'ride',
+ house:'life',house2:'life',envelope:'life',pencil:'life',icecream:'life',melon:'life',
+ kite:'play',ddakji:'play',shuriken:'play',shield:'play',kabuto:'play',
+ balloon:'adv'};
+let homeCat='all';
+
 const lvDots=l=>`<span class="lv">${[1,2,3,4,5].map(k=>`<i class="${k<=l?'f':''}"></i>`).join('')}</span>`;
 /* 작품의 단계를 처음부터 적용해 각 단계 전 상태를 돌려줍니다 (목록 미리보기·검증용) */
 function runModel(m){
@@ -1220,18 +1298,25 @@ function renderHome(){
     return `<div class="card" data-m="${m.id}"><canvas class="th" data-th="${m.id}"></canvas><span class="badge">${LEVELS[m.level]}</span>
       <b>${m.name}</b><small>${n}단계 · 약 ${m.time} ${lvDots(m.level)}</small>
       <span class="st ${d?'done':''}">${d?'✓ 완료':'미완료'}${m.tech?' · '+m.tech:''}</span></div>`; };
-  const basic=MODELS.filter(m=>m.level<=2).map(card).join(''), adv=MODELS.filter(m=>m.level>=3).map(card).join('');
+  const catOf=m=>CAT_OF[m.id]||'adv';
+  const total=MODELS.length, doneN=MODELS.filter(m=>progress.done[m.id]).length;
+  const chips=`<button class="chip ${homeCat==='all'?'on':''}" data-cat="all">전체 <i>${total}</i></button>`+CATS.map(c=>{ const n=MODELS.filter(m=>catOf(m)===c.id).length; return n?`<button class="chip ${homeCat===c.id?'on':''}" data-cat="${c.id}"><span>${c.icon}</span> ${c.name} <i>${n}</i></button>`:''; }).join('');
+  const sections=CATS.map(c=>{ if(homeCat!=='all'&&homeCat!==c.id) return ''; const ms=MODELS.filter(m=>catOf(m)===c.id).sort((a,b)=>a.level-b.level); if(!ms.length) return '';
+    const dn=ms.filter(m=>progress.done[m.id]).length;
+    return `<h2 class="cath"><span class="ci">${c.icon}</span>${c.name} <small>${c.desc} · ${dn}/${ms.length} 완료</small></h2><div class="grid">${ms.map(card).join('')}</div>`; }).join('');
   const soon=SOON.map(s=>`<div class="card soon"><span class="badge" style="position:static;align-self:flex-start">준비 중</span><b>${s.name}</b><small>${s.need}</small></div>`).join('');
   const works=loadWorks();
   const wk=works.length?`<h2>내 작품 <small>${works.length}개</small></h2><div class="works">${works.map(w=>`<div class="work" data-w="${w.id}"><button class="del" data-del="${w.id}" title="삭제">✕</button><img src="${w.thumb}" alt=""><div><b>${w.name}</b></div><small style="color:var(--muted)">접기 ${w.ops.length}회</small></div>`).join('')}</div>`:'';
   h.innerHTML=`<div class="hero"><h2>종이접기 스튜디오</h2><p>점선을 따라 종이를 끌어서 접습니다. 겹 보기와 3D 보기로 접힌 구조를 여러 각도에서 확인할 수 있습니다.</p></div>
-    <h2>기본 작품 <small>입문 · 초급</small></h2><div class="grid">${basic}</div>
-    <h2>심화 작품 <small>중급 · 고급 · 상급</small></h2><div class="grid">${adv}</div>
+    <div class="summary"><b>${doneN}</b> / ${total} 작품 완료</div>
+    <div class="chips">${chips}</div>
+    ${sections}
     <h2>자유 접기</h2><div class="grid"><div class="card free" data-free="1"><span class="fi"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M4 24 L14 4 L24 24 Z" fill="none" stroke="#2f6f73" stroke-width="2"/><path d="M14 4 L14 24" stroke="#2f6f73" stroke-width="1.5" stroke-dasharray="3 3"/></svg></span><div><b>새로 접기</b><br><small>종이 모양과 색을 고르고 직접 접습니다. 접은 순서를 저장해 다시 재생할 수 있습니다.</small></div></div></div>
     ${wk}
     <h2>준비 중</h2><div class="grid">${soon}</div>`;
   requestAnimationFrame(()=>h.querySelectorAll('canvas[data-th]').forEach(c=>{ try{ drawThumb(c,MODELS.find(m=>m.id===c.dataset.th)); }catch(e){} }));
   h.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>startModel(MODELS.find(m=>m.id===e.dataset.m)));
+  h.querySelectorAll('[data-cat]').forEach(e=>e.onclick=()=>{ homeCat=e.dataset.cat; renderHome(); });
   h.querySelector('[data-free]').onclick=()=>startFree();
   h.querySelectorAll('[data-w]').forEach(e=>e.onclick=ev=>{ if(ev.target.dataset.del) return; openWork(e.dataset.w); });
   h.querySelectorAll('[data-del]').forEach(e=>e.onclick=ev=>{ ev.stopPropagation();
