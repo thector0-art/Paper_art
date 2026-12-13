@@ -1,0 +1,17 @@
+{
+  "name": "종이접기 스튜디오",
+  "short_name": "종이접기",
+  "description": "단계별로 따라 접고 자유롭게 접어 보는 종이접기 시뮬레이션",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef1f3",
+  "theme_color": "#2f6f73",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

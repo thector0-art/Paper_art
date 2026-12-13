@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2f6f73">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="종이접기">
+<title>종이접기 스튜디오</title>
+<meta name="claude:search" content="중·고등학생 이상을 위한 종이접기 시뮬레이터입니다. 강아지 얼굴, 종이배, 종이비행기, 백조, 공룡, 점프 개구리, 사각주머니, 연, 전투기에 더해 매미, 사무라이 투구, 물풍선, 집 같은 고급 작품을 단계별로 끌어서 접어 볼 수 있습니다. 골접기·산접기·역접기·계단접기·주름접기·끼워 넣기·눌러접기와 사각/풍선 기본형 모으기를 지원하며, 자유 접기 모드, 겹 보기, 접는 과정을 되짚는 3D 보기가 있습니다. 차분한 청록색 도구형 화면입니다.">
+
+<style>
+
+:root{
+  --bg:#f4f4f1; --card:#ffffff; --ink:#1f2328; --muted:#6b7280; --pri:#2f6f73; --pri2:#3d8a8f; --priSoft:#e3efef;
+  --ok:#2e7d4f; --bad:#c2410c; --blue:#3b5b8c; --line:#e2e2dc;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;font-size:14px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:#fff;color:var(--ink);
+  min-height:36px;transition:background .12s,border-color .12s}
+button:hover:not(:disabled){border-color:#c9c9c1;background:#fafaf8}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+button.pri:hover:not(:disabled){background:var(--pri2);border-color:var(--pri2)}
+button.ghost{background:transparent;border-color:transparent;min-width:36px}
+button.on{background:var(--priSoft);border-color:var(--pri);color:var(--pri);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:6px 14px;background:#fff;border-bottom:1px solid var(--line);flex:none;min-height:48px}
+header h1{font-size:16px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+#btnHome{font-size:13px;color:var(--muted)}
+.spacer{flex:1}
+#starCount{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+#btnSpeak{font-size:12px;color:var(--muted)}
+main{flex:1;min-height:0;position:relative}
+.hidden{display:none!important}
+
+/* home */
+#home{height:100%;overflow:auto;padding:22px 24px 48px;max-width:1240px;margin:0 auto}
+#home h2{margin:26px 0 10px;font-size:15px;font-weight:600;color:#3a3f45;display:flex;align-items:baseline;gap:8px}
+#home h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;cursor:pointer;
+  text-align:left;position:relative;transition:box-shadow .15s,border-color .15s}
+.card:hover{border-color:#c9c9c1;box-shadow:0 4px 14px rgb(0 0 0/.07)}
+.card canvas.th{width:100%;aspect-ratio:4/3;background:#f1f0ec;border-radius:8px;display:block;margin-bottom:6px}
+.card b{font-size:14px;font-weight:600}
+.card small{color:var(--muted);font-size:12px}
+.card .st{font-size:12px;color:var(--muted)}
+.card .st.done{color:var(--ok)}
+.card.soon{opacity:.6;cursor:default}
+.card.free{flex-direction:row;align-items:center;gap:14px;padding:16px}
+.card.free .fi{width:52px;height:52px;border-radius:10px;background:var(--priSoft);display:flex;align-items:center;justify-content:center;flex:none}
+.badge{position:absolute;top:18px;right:18px;background:rgb(255 255 255/.92);border:1px solid var(--line);border-radius:6px;font-size:11px;padding:1px 7px;color:#3a3f45}
+.lv{display:inline-flex;gap:2px;vertical-align:middle;margin-left:4px}
+.lv i{width:6px;height:6px;border-radius:50%;background:#d6d6cf;display:block}
+.lv i.f{background:var(--pri)}
+.hero{padding:4px 0 2px}
+.hero h2{margin:0 0 6px!important;font-size:22px!important;font-weight:700!important;color:var(--ink)!important;letter-spacing:-.4px}
+.hero p{margin:0;color:var(--muted);line-height:1.6}
+
+/* stage */
+#stage{display:flex;height:100%}
+#wrap{flex:1;min-width:0;position:relative;background:linear-gradient(180deg,#f7f6f2,#ecebe6);}
+#wrap.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#panel{width:340px;flex:none;background:#fff;border-left:1px solid var(--line);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+#stage.free #panel{width:420px}
+.step-badge{display:flex;align-items:center;gap:10px}
+.step-badge .no{color:var(--pri);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+.dots{display:flex;gap:3px;flex-wrap:wrap}
+.dots i{width:14px;height:4px;border-radius:2px;background:var(--line);display:block}
+.dots i.d{background:var(--pri2)} .dots i.c{background:var(--ink)}
+#gText{font-size:16px;line-height:1.6;font-weight:500;min-height:80px;margin-top:6px}
+#gHint{background:#f3f6f8;border-left:3px solid var(--blue);border-radius:4px;padding:8px 10px;color:#2f3d4f;font-size:13px;line-height:1.5}
+.row{display:flex;gap:6px;flex-wrap:nowrap}
+.row>button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;padding:6px 8px}
+.legend{font-size:12px;color:var(--muted);display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;align-items:center}
+.legend span{white-space:nowrap}
+.legend .full{grid-column:1/-1;white-space:normal}
+.legend svg{vertical-align:middle}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw button{width:26px;height:26px;min-height:26px;padding:0;border-radius:6px;border:1px solid rgb(0 0 0/.12)}
+.sw button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.panel-sec{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.panel-sec h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.2px}
+.panel-sec .row+.row{margin-top:6px}
+.note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.switch{display:flex;align-items:center;gap:8px;font-size:13px}
+.switch input{width:16px;height:16px;accent-color:var(--pri)}
+input[type=text]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:inherit}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#1f2328;color:#fff;border-radius:8px;
+  padding:8px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5;max-width:90%;text-align:center}
+#toast.show{opacity:.94}
+#tip{position:absolute;left:10px;bottom:10px;background:rgb(255 255 255/.88);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted);z-index:2;max-width:70%}
+#done{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:20px;z-index:6;
+  box-shadow:0 12px 40px rgb(0 0 0/.18);border:1px solid var(--line);width:min(520px,94%);text-align:center}
+#done h3{margin:0 0 4px;font-size:18px}
+#sceneCv{width:100%;height:220px;border-radius:8px;background:#eef3f6;display:block;margin:10px 0}
+.works{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.work{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer;position:relative}
+.work:hover{border-color:#c9c9c1}
+.work img{width:100%;aspect-ratio:1;object-fit:contain;background:#f1f0ec;border-radius:8px}
+.work .del{position:absolute;top:6px;right:6px;min-height:26px;width:26px;padding:0;border-radius:6px;font-size:12px}
+
+#lv,#v3{position:absolute;left:8px;right:8px;bottom:8px;background:rgb(255 255 255/.96);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 6px 20px rgb(0 0 0/.12);font-size:12px;z-index:6;display:flex;flex-direction:column;gap:6px}
+#lv.hidden,#v3.hidden{display:none}
+#lv .lvrow,#v3 .lvrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#lv button,#v3 button{min-height:30px;padding:2px 10px;font-size:12px}
+#lv input[type=range],#v3 input[type=range]{flex:1;min-width:120px;accent-color:var(--pri)}
+#lv .chips button.off{opacity:.45;text-decoration:line-through}
+@media (max-width:980px){ #stage.free #panel{width:360px} }
+@media (max-width:820px){
+  #stage{flex-direction:column}
+  #panel,#stage.free #panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:48%;flex:none;padding:12px}
+  #gText{font-size:15px;min-height:0}
+  #home{padding:16px}
+}
+@media (max-width:480px){ .row>button{font-size:12px;padding:4px 5px} }
+header{padding-top:calc(6px + env(safe-area-inset-top))}
+#panel,#stage.free #panel{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+html,body{overscroll-behavior:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="btnHome" class="ghost" title="작품 목록으로">← 목록</button>
+    <h1 id="title">종이접기 스튜디오</h1>
+    <div class="spacer"></div>
+    <span id="starCount">완료 0/0</span>
+    <button id="btnSpeak" class="ghost" title="음성 안내 켜기/끄기">음성 끔</button>
+  </header>
+  <main>
+    <section id="home"></section>
+    <section id="stage" class="hidden">
+      <div id="wrap">
+        <canvas id="cv"></canvas>
+        <div id="toast"></div>
+        <div id="tip"></div>
+        <div id="v3" class="hidden">
+          <div class="lvrow"><b>3D 보기</b><span style="color:var(--muted)">드래그하여 회전</span><span style="flex:1"></span><button id="v3Close" class="pri">닫기</button></div>
+          <div class="lvrow"><span>처음</span><input type="range" id="v3U" min="0" max="1000" value="1000"><span>현재</span><button id="v3Play">▶ 처음부터 재생</button></div>
+          <div class="lvrow"><button data-v="top">위</button><button data-v="tilt">비스듬히</button><button data-v="side">옆</button><button data-v="back">뒤</button><span id="v3Msg" style="color:var(--muted)"></span></div>
+        </div>
+        <div id="lv" class="hidden">
+          <div class="lvrow"><b>겹 보기</b><span style="color:var(--muted)">드래그하여 회전 · <span id="lvCount"></span></span><span style="flex:1"></span><button id="lvClose" class="pri">닫기</button></div>
+          <div class="lvrow"><span>간격</span><input type="range" id="lvGap" min="0" max="100" value="55"><button id="lvGlass">반투명</button></div>
+          <div class="lvrow"><button data-v="top">위</button><button data-v="tilt">비스듬히</button><button data-v="side">옆</button><button data-v="back">뒤</button></div>
+          <div class="lvrow chips" id="lvChips"></div>
+        </div>
+        <div id="done" class="hidden"></div>
+      </div>
+      <aside id="panel">
+        <div id="guidePanel">
+          <div class="step-badge"><span class="no" id="gNo">1/1</span><div class="dots" id="gDots"></div></div>
+          <div id="gText"></div>
+          <div id="gHint" class="hidden"></div>
+          <div class="legend panel-sec">
+            <span><svg width="32" height="10"><line x1="0" y1="5" x2="32" y2="5" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="8 6"/></svg> 골접기</span>
+            <span><svg width="32" height="10"><line x1="0" y1="5" x2="32" y2="5" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="12 4 3 4"/></svg> 산접기</span>
+            <span><svg width="32" height="10"><line x1="0" y1="5" x2="32" y2="5" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="3 5"/></svg> 안쪽 역접기</span>
+            <span><svg width="32" height="10"><line x1="0" y1="5" x2="32" y2="5" stroke="#9333ea" stroke-width="2.5" stroke-dasharray="14 4 3 4 3 4"/></svg> 바깥 역접기</span>
+            <span><svg width="32" height="10"><line x1="0" y1="5" x2="32" y2="5" stroke="#ea580c" stroke-width="2.5" stroke-dasharray="10 4 2 4"/></svg> 끼워 넣기</span>
+            <span class="full">접었다 편 자국도 같은 선 모양으로 남습니다.</span>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="gFlip" class="pri hidden">뒤집기</button>
+            <button id="gFinish" class="pri hidden">완성</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button id="gPrev">◀ 이전</button>
+            <button id="gDemo">시범 보기</button>
+            <button id="gHintBtn">힌트</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button id="gRedo">다시</button>
+            <button id="gAuto">자동 재생</button>
+            <button id="gLayer">겹 보기</button>
+            <button id="gV3">3D 보기</button>
+          </div>
+          <label class="switch panel-sec" style="margin-top:12px"><input type="checkbox" id="gChallenge"> 도전 모드: 접는 선을 직접 긋기</label>
+        </div>
+        <div id="freePanel" class="hidden">
+          <div class="panel-sec" style="border:0;padding:0;margin:0"><h4>종이</h4><div class="row" id="fPaper"></div></div>
+          <div class="panel-sec"><h4>앞면 색</h4><div class="sw" id="fFront"></div>
+            <h4 style="margin-top:10px">뒷면 색</h4><div class="sw" id="fBack"></div></div>
+          <div class="panel-sec"><h4>도구</h4>
+            <div class="row"><button id="tDrag">끌어서 접기</button><button id="tLine">선 긋기</button><button id="tGather">기본형 모으기</button></div></div>
+          <div class="panel-sec"><h4>접기 방법</h4>
+            <div class="row"><button id="mValley">골접기</button><button id="mMountain">산접기</button><button id="mCrease">자국 내기</button><button id="mTuck">끼워 넣기</button></div>
+            <div class="row"><button id="mInside">안쪽 역접기</button><button id="mOutside">바깥 역접기</button><button id="mPleat">계단접기</button><button id="mCrimp">주름접기</button></div>
+            <div class="note" id="fNote">역접기와 주름접기는 두 겹 이상 접힌 곳에서 씁니다. 먼저 종이를 반으로 접어 두세요.</div></div>
+          <div class="panel-sec"><h4>편집 · 보기</h4>
+            <div class="row"><button id="fUndo">↩ 되돌리기</button><button id="fFlip">뒤집기</button><button id="fRot">45° 회전</button></div>
+            <div class="row"><button id="fReset">처음부터</button><button id="fLayer">겹 보기</button><button id="fV3">3D 보기</button></div>
+            <div id="fInfo" class="note"></div></div>
+          <div class="panel-sec"><h4>저장</h4>
+            <input type="text" id="fName" placeholder="작품 이름" maxlength="20">
+            <div class="row" style="margin-top:8px"><button id="fSave" class="pri">작품 저장</button><button id="fPng">이미지로 보기</button></div></div>
+        </div>
+      </aside>
+    </section>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   기하 / 접기 엔진  (모든 조각은 볼록 다각형, 겹침 순서는 배열 순서: 아래 → 위)
+   ===================================================================== */
+const EPS = 1e-7;
+const sd = (p, L) => (p[0]-L.x)*L.nx + (p[1]-L.y)*L.ny;
+function fixDir(L){ L.dx = L.ny; L.dy = -L.nx; return L; }
+function mkLine(a, b, from){
+  const dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy);
+  const L={x:a[0],y:a[1],nx:-dy/l,ny:dx/l};
+  if(from && sd(from,L)<0){ L.nx=-L.nx; L.ny=-L.ny; }
+  return fixDir(L);
+}
+const refl = (p,L)=>{ const s=sd(p,L); return [p[0]-2*s*L.nx, p[1]-2*s*L.ny]; };
+function area(pts){ let s=0; for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length]; s+=a[0]*b[1]-b[0]*a[1];} return Math.abs(s)/2; }
+function clean(pts){
+  const o=[]; for(const p of pts){ const q=o[o.length-1]; if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>1e-6) o.push(p); }
+  if(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<1e-6) o.pop();
+  if(o.length<3) return null;
+  /* 면적이 너무 작거나 선처럼 얇은 조각(수치 오차로 생긴 조각)은 버립니다 */
+  let per=0; for(let i=0;i<o.length;i++){ const a=o[i],b=o[(i+1)%o.length]; per+=Math.hypot(a[0]-b[0],a[1]-b[1]); }
+  const ar=area(o);
+  return (ar<1e-5||ar/per<3e-4)?null:o;
+}
+function clipPoly(pts,L,pos){
+  const out=[], n=pts.length, f=p=>pos?sd(p,L):-sd(p,L);
+  for(let i=0;i<n;i++){
+    const a=pts[i], b=pts[(i+1)%n], fa=f(a), fb=f(b);
+    if(fa>=-EPS) out.push(a);
+    if((fa>EPS&&fb<-EPS)||(fa<-EPS&&fb>EPS)){ const t=fa/(fa-fb); out.push([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]); }
+  }
+  return clean(out);
+}
+/* 접었다 편 자국(cs): 조각마다 {a,b,k} 선분을 들고 다닙니다. k는 조각의 '앞면' 기준 골/산 */
+function clipSeg(cs,L,pos){
+  const out=[]; for(const g of (cs||[])){
+    let a=g.a,b=g.b,fa=pos?sd(a,L):-sd(a,L),fb=pos?sd(b,L):-sd(b,L);
+    if(fa<-EPS&&fb<-EPS) continue;
+    if(fa<-EPS||fb<-EPS){ const t=fa/(fa-fb), q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]; if(fa<-EPS) a=q; else b=q; }
+    if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-5) out.push({a,b,k:g.k});
+  } return out;
+}
+function segOn(pts,L){
+  const on=pts.filter(p=>Math.abs(sd(p,L))<1e-6); if(on.length<2) return null;
+  on.sort((p,q)=>(p[0]*L.dx+p[1]*L.dy)-(q[0]*L.dx+q[1]*L.dy)); return [on[0],on[on.length-1]];
+}
+function splitStack(st,L,sel){
+  const res=[];
+  st.forEach((poly,oi)=>{
+    if(sel && !sel(poly)){ res.push({poly,mv:false,oi}); return; }
+    const pos=clipPoly(poly.pts,L,true), neg=clipPoly(poly.pts,L,false);
+    if(pos&&neg){ res.push({poly:{...poly,pts:neg,cs:clipSeg(poly.cs,L,false)},mv:false,oi,cross:true}); res.push({poly:{...poly,pts:pos,cs:clipSeg(poly.cs,L,true)},mv:true,oi,cross:true}); }
+    else if(pos) res.push({poly,mv:true,oi});
+    else res.push({poly,mv:false,oi});
+  });
+  return res;
+}
+/* 접은 뒤 겹침 순서(아래 → 위).
+   valley  : 접히는 쪽이 전부 위로 뒤집혀 올라감      mountain: 전부 뒤(아래)로 넘어감
+   inside  : 속으로 접기(안쪽 역접기) — 끝이 두 겹 사이로 들어가 위/아래 겹의 가운데에 끼입니다
+   outside : 겉으로 접기(바깥 역접기) — 끝이 바깥을 감싸서 아래 겹은 맨 아래, 위 겹은 맨 위에 붙습니다
+   역접기에서는 접히는 조각들의 서로 위아래 순서가 그대로 유지됩니다. */
+function foldOrder(parts,kind,L){
+  const stat=parts.filter(p=>!p.mv), mov=parts.filter(p=>p.mv);
+  /* tuck(끼워 넣기): 앞으로 접되, 내려앉는 곳을 덮고 있는 맨 위 한 겹 바로 아래로 들어갑니다 */
+  if(kind==='tuck'){
+    const mv=mov.slice().reverse(), rp=L?mv.map(p=>p.poly.pts.map(q=>refl(q,L))):[];
+    let j=-1; stat.forEach((p,i)=>{ if(rp.some(r=>convexOverlap(r,p.poly.pts))) j=i; });
+    return j<0?stat.concat(mv):stat.slice(0,j).concat(mv,stat.slice(j));
+  }
+  if(kind==='mountain') return mov.slice().reverse().concat(stat);
+  if(kind==='inside'||kind==='outside'){
+    /* 접는 선에 걸친 겹: 선을 가로지르는 조각 + (자국으로 미리 나뉜 경우) 변이 선 위에 놓인 조각 */
+    const onL=p=>{ if(!L) return false; const sg=segOn(p.poly.pts,L); return !!sg&&Math.hypot(sg[0][0]-sg[1][0],sg[0][1]-sg[1][1])>1e-3; };
+    let ci=[...new Set(parts.filter(p=>p.cross).map(p=>p.oi))];
+    if(ci.length<2) ci=[...new Set(parts.filter(p=>p.cross||onL(p)).map(p=>p.oi))];
+    ci.sort((a,b)=>a-b);
+    if(!ci.length) return null;
+    const T=ci[Math.floor(ci.length/2)];
+    if(kind==='inside') return stat.filter(p=>p.oi<T).concat(mov,stat.filter(p=>p.oi>=T));
+    return mov.filter(p=>p.oi<T).concat(stat,mov.filter(p=>p.oi>=T));
+  }
+  return stat.concat(mov.slice().reverse());
+}
+/* 접은 결과 스택을 계산. 접을 수 없으면 null */
+function applyFold(st,L,o){
+  const parts=splitStack(st,L,o.sel);
+  const nm=parts.filter(p=>p.mv).length, ns=parts.length-nm;
+  if(!nm||!ns) return null;
+  if(o.crease){ const kd=o.dir==='mountain'?'mountain':'valley';
+    return parts.map(p=>{ let cs=(p.poly.cs||[]).slice();
+      if(p.cross){ const sg=segOn(p.poly.pts,L); if(sg) cs.push({a:sg[0],b:sg[1],k:p.poly.side?(kd==='valley'?'mountain':'valley'):kd}); }
+      return {pts:p.poly.pts,side:p.poly.side,tag:p.poly.tag,cs}; }); }
+  const ord=foldOrder(parts,o.dir||'valley',L); if(!ord) return null;
+  return ord.map(p=>p.mv
+    ?{pts:p.poly.pts.map(q=>refl(q,L)),side:1-p.poly.side,tag:tagApply(o.tagMoved,p.poly.tag),cs:(p.poly.cs||[]).map(g=>({a:refl(g.a,L),b:refl(g.b,L),k:g.k}))}
+    :{pts:p.poly.pts,side:p.poly.side,tag:tagApply(o.tagStat,p.poly.tag),cs:p.poly.cs});
+}
+/* 태그 바꾸기: 값이면 그 값으로, 함수면 원래 태그를 받아 새 태그로 (여러 겹을 따로 구분할 때) */
+function tagApply(t,old){ return t===undefined?old:(typeof t==='function'?t(old):t); }
+/* sel: 태그 문자열 · 태그 배열 · 함수 모두 받습니다 */
+function selOf(s){ return !s?null:typeof s==='function'?s:Array.isArray(s)?(p=>s.includes(p.tag)):(p=>p.tag===s); }
+/* then: 한 개 또는 여러 개의 이어지는 접기 */
+function chainOf(s){ return !s.then?[]:Array.isArray(s.then)?s.then:[s.then];
+}
+function bbox(st){
+  let a=1e9,b=-1e9,c=1e9,d=-1e9;
+  for(const p of st) for(const q of p.pts){ a=Math.min(a,q[0]);b=Math.max(b,q[0]);c=Math.min(c,q[1]);d=Math.max(d,q[1]); }
+  return {minx:a,maxx:b,miny:c,maxy:d};
+}
+function flipStack(st){
+  const b=bbox(st), s=b.minx+b.maxx;
+  return st.slice().reverse().map(p=>({pts:p.pts.map(q=>[s-q[0],q[1]]),side:1-p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:[s-g.a[0],g.a[1]],b:[s-g.b[0],g.b[1]],k:g.k}))}));
+}
+/* 종이를 그대로 두고 deg도 돌려요(시계 방향이 +). 돌리는 중심은 종이 덩어리의 한가운데 */
+function rotStack(st,deg){
+  const b=bbox(st), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2, r=deg*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
+  const R=q=>[cx+(q[0]-cx)*c-(q[1]-cy)*s, cy+(q[0]-cx)*s+(q[1]-cy)*c];
+  return st.map(p=>({pts:p.pts.map(R),side:p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:R(g.a),b:R(g.b),k:g.k}))}));
+}
+const cloneStack = st => st.map(p=>({pts:p.pts.map(q=>q.slice()),side:p.side,tag:p.tag,cs:(p.cs||[]).map(g=>({a:g.a.slice(),b:g.b.slice(),k:g.k}))}));
+const newPaper = (pts)=>[{pts:pts.map(q=>q.slice()),side:0,tag:'A'}];
+/* 여러 장 작품: m.sheets=[{pts,tag}] 로 시작 */
+const initStack = m => m.sheets?m.sheets.map(h=>({pts:h.pts.map(q=>q.slice()),side:h.side||0,tag:h.tag,cs:[]})):newPaper(m.paper);
+/* 조각 놓기: sel 조각을 옮기고(move) 돌리고(rot) 뒤집고(flip) 겹 순서(order)를 정합니다 */
+/* sel 조각 중 target 조각과 겹치는 부분만 target 아래로 넣습니다(끼워 넣기 표현) */
+function underStack(st,s){
+  const f=selOf(s.sel), tg=selOf(s.target), T=st.filter(tg);
+  if(!T.length) return st;
+  const out=[], ins=[]; let at=-1;
+  for(const p of st){
+    if(tg(p)&&at<0) at=out.length;
+    if(!f(p)){ out.push(p); continue; }
+    let rest=[p.pts];
+    for(const q of T){
+      const cen=[q.pts.reduce((a,c)=>a+c[0],0)/q.pts.length,q.pts.reduce((a,c)=>a+c[1],0)/q.pts.length], nr=[];
+      for(const poly of rest){
+        let inside=poly;
+        for(let i=0;i<q.pts.length&&inside;i++){
+          const L=mkLine(q.pts[i],q.pts[(i+1)%q.pts.length],cen);
+          const o=clipPoly(inside,L,false); if(o) nr.push(o);
+          inside=clipPoly(inside,L,true);
+        }
+        if(inside) ins.push({pts:inside,side:p.side,tag:p.tag,cs:[]});
+      }
+      rest=nr;
+    }
+    for(const r of rest) out.push({pts:r,side:p.side,tag:p.tag,cs:[]});
+  }
+  out.splice(at<0?0:at,0,...ins);
+  return out;
+}
+function placeStack(st,s){
+  if(s.under) return underStack(st,s);
+  const f=selOf(s.sel)||(()=>true), mv=[], rest=[];
+  st.forEach(p=>(f(p)?mv:rest).push(p));
+  if(!mv.length) return st;
+  let c=s.center; if(!c){ const b=bbox(mv); c=[(b.minx+b.maxx)/2,(b.miny+b.maxy)/2]; }
+  const r=(s.rot||0)*Math.PI/180, co=Math.cos(r), si=Math.sin(r), d=s.move||[0,0];
+  const T=q=>{ let x=q[0]-c[0], y=q[1]-c[1]; if(s.flip) x=-x; return [c[0]+x*co-y*si+d[0], c[1]+x*si+y*co+d[1]]; };
+  let mp=mv.map(p=>({pts:p.pts.map(T),side:s.flip?1-p.side:p.side,tag:tagApply(s.tagMoved,p.tag),cs:(p.cs||[]).map(g=>({a:T(g.a),b:T(g.b),k:g.k}))}));
+  if(s.flip) mp.reverse();
+  return s.order==='bottom'?mp.concat(rest):rest.concat(mp);
+}
+function inPoly(pt,pts,tol=0){
+  let sign=0;
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length];
+    const c=(b[0]-a[0])*(pt[1]-a[1])-(b[1]-a[1])*(pt[0]-a[0]);
+    const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+    const v=c/l; if(Math.abs(v)<=tol) continue;
+    const s=v>0?1:-1; if(sign&&s!==sign) return false; sign=s;
+  }
+  return true;
+}
+function segDist(p,a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1e-9;
+  let t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2; t=Math.max(0,Math.min(1,t));
+  const q=[a[0]+dx*t,a[1]+dy*t]; return {d:Math.hypot(p[0]-q[0],p[1]-q[1]),q,t};
+}
+
+/* =====================================================================
+   데이터: 종이 / 색 / 작품
+   ===================================================================== */
+const PALETTE=['#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#fffaf0','#374151'];
+const rectPts=(w,h)=>[[-w,-h],[w,-h],[w,h],[-w,h]];
+const hexPts=Array.from({length:6},(_,i)=>[1.3*Math.cos(Math.PI/3*i+Math.PI/6),1.3*Math.sin(Math.PI/3*i+Math.PI/6)]);
+const PAPERS={
+  square:{name:'정사각형',pts:rectPts(1,1)},
+  a4:{name:'직사각형',pts:rectPts(1,1.414)},
+  tri:{name:'삼각형',pts:[[0,-1.35],[1.35,0.99],[-1.35,0.99]]},
+  hex:{name:'육각형',pts:hexPts},
+};
+const H=1.2071, WX=2*H*Math.tan(Math.PI/16);
+/* 점 P를 지나고 가로축과 deg도(위쪽이 +) 기울어진 접는 선. from은 접히는 쪽에 있는 점 */
+const ln=(P,deg,from)=>{ const r=deg*Math.PI/180, u=[Math.cos(r),-Math.sin(r)];
+  return {a:[P[0]-3*u[0],P[1]-3*u[1]],b:[P[0]+3*u[0],P[1]+3*u[1]],from}; };
+const R2=Math.SQRT2;
+
+/* 딱지: 색종이 한 장을 3등분해 띠로 접고 양 끝을 비스듬히 접는 단계 */
+function ddakjiStrip(cx,t,nm){
+  const w=2/3;
+  return [
+   {type:'fold',text:`${nm}: 오른쪽 3분의 1을 가운데로 접어 덮습니다.`,hint:'종이를 세로로 3등분한 선입니다.',line:{a:[cx+w/2,-3],b:[cx+w/2,3],from:[cx+0.8,0]},dir:'valley',sel:t},
+   {type:'fold',text:`${nm}: 왼쪽 3분의 1도 가운데로 접어 덮습니다. 폭이 3분의 1인 띠가 됩니다.`,hint:'앞에서 접은 면 위로 덮습니다.',line:{a:[cx-w/2,-3],b:[cx-w/2,3],from:[cx-0.8,0]},dir:'valley',sel:t},
+   {type:'fold',text:`${nm}: 위쪽 왼쪽 모서리를 띠의 폭만큼 비스듬히 접어 내립니다.`,hint:'위쪽 오른쪽 모서리에서 왼쪽 변까지 45° 선입니다.',line:{a:[cx+w/2,-1],b:[cx-w/2,-1+w],from:[cx-0.3,-0.95]},dir:'valley',sel:t},
+   {type:'fold',text:`${nm}: 아래쪽 오른쪽 모서리도 같은 크기로 비스듬히 접어 올립니다. 마주 보는 두 끝이 평행사변형이 됩니다.`,hint:'아래쪽 왼쪽 모서리에서 오른쪽 변까지 45° 선입니다.',line:{a:[cx-w/2,1],b:[cx+w/2,1-w],from:[cx+0.3,0.95]},dir:'valley',sel:t}
+  ];
+}
+/* 표창: 색종이 한 장을 반으로 두 번 접어 4분의 1 폭 띠로 만들고 양 끝을 비스듬히 접는 단계 */
+function shurikenStrip(cx,t,nm){
+  const w=0.5, xl=cx-1, xr=cx-0.5;
+  return [
+   {type:'fold',text:`${nm}: 반으로 접습니다. 오른쪽 변을 왼쪽 변에 맞춥니다.`,hint:'가운데 세로선이 접는 선입니다.',line:{a:[cx,-3],b:[cx,3],from:[cx+0.8,0]},dir:'valley',sel:t},
+   {type:'fold',text:`${nm}: 다시 반으로 접습니다. 폭이 4분의 1인 띠가 됩니다.`,hint:'접힌 종이의 가운데 세로선입니다.',line:{a:[cx-0.5,-3],b:[cx-0.5,3],from:[cx-0.2,0]},dir:'valley',sel:t},
+   {type:'fold',text:`${nm}: 위쪽 왼쪽 모서리를 띠의 폭만큼 비스듬히 접어 내립니다.`,hint:'위쪽 오른쪽 모서리에서 왼쪽 변까지 45° 선입니다.',line:{a:[xr,-1],b:[xl,-1+w],from:[xl+0.05,-0.95]},dir:'valley',sel:t},
+   {type:'fold',text:`${nm}: 아래쪽 오른쪽 모서리도 같은 크기로 비스듬히 접어 올립니다.`,hint:'아래쪽 왼쪽 모서리에서 오른쪽 변까지 45° 선입니다.',line:{a:[xl,1],b:[xr,1-w],from:[xr-0.05,0.95]},dir:'valley',sel:t}
+  ];
+}
+const MODELS=[
+ { id:'dog', name:'강아지 얼굴', emoji:'🐶', level:1, tech:'골접기', time:'3분', front:'#f59e0b', back:'#fff8e8',
+   paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],
+   steps:[
+    {type:'fold',text:'색깔 면이 위로 오게 놓고, 위쪽 꼭짓점을 아래 꼭짓점에 맞춰 반으로 접습니다.',hint:'가로로 놓인 가운데 선을 따라 접으면 삼각형이 됩니다.',
+     line:{a:[-R2,0],b:[R2,0],from:[0,-0.8]},dir:'valley',tagMoved:'T',tagStat:'U'},
+    {type:'fold',text:'앞쪽 한 겹의 왼쪽 뾰족한 끝을 아래로 접어서 강아지 귀를 만듭니다.',hint:'위쪽 변의 왼쪽 가까이에서 시작해 비스듬히 내려가는 선입니다. 색깔 귀가 나타납니다.',
+     line:{a:[-0.55,0],b:[-0.982,0.432],from:[-1.3,0.05]},dir:'valley',sel:'T'},
+    {type:'fold',text:'오른쪽 뾰족한 끝도 아래로 접어서 반대쪽 귀를 만듭니다.',hint:'왼쪽 귀와 똑같이, 좌우가 대칭이 되게 접습니다.',
+     line:{a:[0.55,0],b:[0.982,0.432],from:[1.3,0.05]},dir:'valley',sel:'T'},
+    {type:'finish',text:'얼굴을 그려 넣으면 강아지 완성. 완성 버튼을 눌러 보세요.'}
+   ]},
+ { id:'boat', name:'종이배(모자)', emoji:'⛵', level:2, tech:'골·산접기 · 뒤집기', time:'6분', front:'#38bdf8', back:'#fffaf0',
+   paper:rectPts(1,1.414),
+   steps:[
+    {type:'fold',text:'종이를 세로로 놓고, 위쪽 절반을 아래로 접어 반으로 만듭니다.',hint:'가로로 놓인 가운데 선을 따라 접습니다. 접힌 쪽이 위로 갑니다.',
+     line:{a:[-1,0],b:[1,0],from:[0,-0.8]},dir:'valley',tagMoved:'F',tagStat:'B'},
+    {type:'fold',text:'왼쪽 위 모서리를 가운데로 접어 내립니다. 접는 선은 45°입니다.',hint:'가운데 꼭대기 점에서 왼쪽 아래로 비스듬히 내려가는 선입니다.',
+     line:{a:[0,0],b:[-1,1],from:[-0.9,0.05]},dir:'valley'},
+    {type:'fold',text:'오른쪽 위 모서리도 같은 방법으로 접어 내립니다.',hint:'가운데 꼭대기 점에서 오른쪽 아래로 내려가는 선입니다.',
+     line:{a:[0,0],b:[1,1],from:[0.9,0.05]},dir:'valley'},
+    {type:'fold',text:'아래쪽 띠 한 장(앞쪽)만 위로 접어 올립니다.',hint:'삼각형 지붕의 아랫변 높이에서 가로로 접습니다. 앞쪽 한 겹만 올라갑니다.',
+     line:{a:[-1,1],b:[1,1],from:[0,1.3]},dir:'valley',sel:'F'},
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    {type:'fold',text:'이번에도 아래쪽 띠 한 장을 위로 접어 올립니다.',hint:'앞쪽과 똑같이 가로로 접어 올립니다.',
+     line:{a:[-1,1],b:[1,1],from:[0,1.3]},dir:'valley',sel:'B'},
+    {type:'finish',text:'양쪽 아래 모서리를 잡고 벌려 열면 모자 모양이 됩니다. 그 다음 양쪽을 당겨 배로 만듭니다.'}
+   ]},
+ { id:'plane', name:'종이비행기', emoji:'✈️', level:2, tech:'골·산접기', time:'6분', front:'#3b82f6', back:'#fffaf0',
+   paper:rectPts(1,H),
+   steps:[
+    {type:'crease',text:'종이를 세로로 놓고 가운데를 반으로 접었다 펴서 세로 접는 선을 만듭니다.',hint:'왼쪽을 오른쪽으로 접었다가 다시 폅니다.',
+     line:{a:[0,-H],b:[0,H],from:[-0.5,0]},dir:'valley'},
+    {type:'fold',text:'왼쪽 위 모서리를 가운데 선에 맞춰 접습니다.',hint:'위쪽 변이 가운데 선 위에 딱 맞게 접습니다.',
+     line:{a:[0,-H],b:[-1,-H+1],from:[-0.9,-H+0.05]},dir:'valley'},
+    {type:'fold',text:'오른쪽 위 모서리도 가운데 선에 맞춰 접습니다.',hint:'왼쪽과 좌우 대칭으로 접습니다.',
+     line:{a:[0,-H],b:[1,-H+1],from:[0.9,-H+0.05]},dir:'valley'},
+    {type:'fold',text:'왼쪽의 비스듬한 변을 다시 가운데 선에 맞춰 접습니다.',hint:'맨 위 뾰족한 점에서 시작해 왼쪽 아래 모서리로 내려가는 선입니다.',
+     line:{a:[0,-H],b:[-1,H],from:[-1,0.2]},dir:'valley'},
+    {type:'fold',text:'오른쪽 비스듬한 변도 가운데 선에 맞춰 접습니다.',hint:'맨 위 점에서 오른쪽 아래 모서리로 내려가는 선입니다.',
+     line:{a:[0,-H],b:[1,H],from:[1,0.2]},dir:'valley'},
+    {type:'fold',text:'가운데 선을 따라 뒤쪽으로 반을 접습니다. (산접기)',hint:'파란 점선을 따라 왼쪽을 뒤로 접어 넘깁니다.',
+     line:{a:[0,-H],b:[0,H],from:[-0.4,0.6]},dir:'mountain',tagMoved:'L',tagStat:'R'},
+    {type:'fold',text:'앞쪽 한 겹만 날개 모양으로 아래로 접습니다.',hint:'뾰족한 머리 끝에서 아래 변 쪽으로 내려가는 선입니다. 앞쪽 날개만 접힙니다.',
+     line:{a:[0,-H],b:[WX,H],from:[0.9,H-0.05]},dir:'valley',sel:'R'},
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    {type:'fold',text:'반대쪽 날개도 똑같이 접습니다.',hint:'앞쪽 날개와 같은 모양이 되도록 접습니다.',
+     line:st=>{const b=bbox(st),s=b.minx+b.maxx;return {a:[s,-H],b:[s-WX,H],from:[s-0.9,H-0.05]};},dir:'valley',sel:'L'},
+    {type:'finish',text:'두 날개를 양쪽으로 펴면 종이비행기 완성. 완성 버튼을 눌러 날려 보세요.'}
+   ]},
+ { id:'practice', name:'역접기 연습', emoji:'🐦', level:2, tech:'안쪽·바깥 역접기', time:'4분', front:'#22c55e', back:'#fffaf0',
+   paper:rectPts(2.6,0.5),
+   steps:[
+    {type:'fold',text:'긴 종이를 반으로 접습니다. 아래 반쪽이 앞에 남고 위 반쪽은 뒤로 넘어갑니다. (산접기)',hint:'가운데 가로선을 따라 위쪽 절반을 뒤로 접습니다.',
+     line:{a:[-2.6,0],b:[2.6,0],from:[0,-0.3]},dir:'mountain'},
+    {type:'fold',text:'오른쪽 끝을 점선에서 위로 꺾습니다. 끝이 두 겹 사이로 쏙 들어갑니다. (안쪽 역접기)',hint:'초록 점선의 오른쪽 부분을 위로 들어 올립니다. 끝이 안쪽으로 숨습니다.',
+     line:ln([1.3,0],22.5,[2.2,0.25]),dir:'inside'},
+    {type:'fold',text:'왼쪽 끝은 바깥으로 감싸서 위로 접습니다. (바깥 역접기)',hint:'보라색 점선의 왼쪽 부분을 바깥으로 감싸듯 넘깁니다. 이번에는 끝이 겹을 바깥에서 감쌉니다.',
+     line:ln([-1.3,0],157.5,[-2.2,0.25]),dir:'outside'},
+    {type:'finish',text:'안쪽·바깥 역접기를 모두 해 봤습니다. 이제 백조와 공룡에 도전해 보세요.'}
+   ]},
+ { id:'swan', name:'백조', emoji:'🦢', level:3, tech:'안쪽 역접기 2회', time:'8분', front:'#ffffff', back:'#c7d2fe',
+   paper:[[-R2,0],[0,-R2],[R2,0],[0,R2]],
+   steps:[
+    {type:'fold',text:'오른쪽 꼭짓점 쪽의 위쪽 변을 가운데 선에 맞춰 접습니다.',hint:'오른쪽 꼭짓점에서 시작하는 선입니다. 윗변이 가운데 가로선에 딱 맞습니다.',
+     line:{a:[R2,0],b:[-0.5858,-0.8284],from:[0,-1.2]},dir:'valley'},
+    {type:'fold',text:'아래쪽 변도 가운데 선에 맞춰 접어 연 모양을 만듭니다.',hint:'위쪽과 좌우(상하) 대칭으로 접습니다.',
+     line:{a:[R2,0],b:[-0.5858,0.8284],from:[0,1.2]},dir:'valley'},
+    {type:'fold',text:'가운데 가로선을 따라 위쪽 절반을 뒤로 접습니다. (산접기)',hint:'뾰족한 오른쪽 끝에서 왼쪽 끝까지 이어진 가운데 선입니다.',
+     line:{a:[-2,0],b:[2,0],from:[0,-0.5]},dir:'mountain'},
+    {type:'fold',text:'오른쪽 뾰족한 끝(목)을 점선에서 위로 꺾어 올립니다. 끝이 두 겹 사이로 들어갑니다. (안쪽 역접기)',hint:'초록 점선 오른쪽 부분을 위로 들어 올립니다.',
+     line:ln([0.414,0],60,[1.0,0.05]),dir:'inside',tagMoved:'N'},
+    {type:'fold',text:'목 끝 가까이를 한 번 더 속으로 접어 머리를 앞쪽으로 내립니다.',hint:'목 끝에서 조금 아래, 초록 점선을 따라 끝을 앞으로 꺾습니다.',
+     line:ln([0.085,-0.565],45,[-0.05,-0.8]),dir:'inside',sel:'N'},
+    {type:'finish',text:'긴 목에 고개를 숙인 백조 완성. 완성 버튼을 눌러 보세요.'}
+   ]},
+ { id:'dino', name:'목 긴 공룡', emoji:'🦕', level:3, tech:'역접기 3회', time:'9분', front:'#16a34a', back:'#fef3c7',
+   paper:[[-R2,0],[0,-R2],[R2,0],[0,R2]],
+   steps:[
+    {type:'fold',text:'오른쪽 꼭짓점 쪽의 위쪽 변을 가운데 선에 맞춰 접습니다.',hint:'오른쪽 꼭짓점에서 시작하는 선입니다. 윗변이 가운데 가로선에 딱 맞습니다.',
+     line:{a:[R2,0],b:[-0.5858,-0.8284],from:[0,-1.2]},dir:'valley'},
+    {type:'fold',text:'아래쪽 변도 가운데 선에 맞춰 접어 연 모양을 만듭니다.',hint:'위쪽과 상하 대칭으로 접습니다.',
+     line:{a:[R2,0],b:[-0.5858,0.8284],from:[0,1.2]},dir:'valley'},
+    {type:'fold',text:'가운데 가로선을 따라 위쪽 절반을 뒤로 접습니다. (산접기)',hint:'오른쪽 끝에서 왼쪽 끝까지 이어진 가운데 선입니다.',
+     line:{a:[-2,0],b:[2,0],from:[0,-0.5]},dir:'mountain'},
+    {type:'fold',text:'오른쪽 뾰족한 끝(목)을 위로 꺾어 올립니다. (안쪽 역접기)',hint:'초록 점선 오른쪽 부분을 위로 들어 올립니다.',
+     line:ln([0.414,0],60,[1.0,0.05]),dir:'inside',tagMoved:'N'},
+    {type:'fold',text:'목 끝을 한 번 더 속으로 접어 작은 머리를 만듭니다.',hint:'목 끝에서 조금 아래 초록 점선을 따라 앞으로 꺾습니다.',
+     line:ln([0.085,-0.565],45,[-0.05,-0.8]),dir:'inside',sel:'N'},
+    {type:'fold',text:'왼쪽 뾰족한 끝(꼬리)을 점선에서 아래로 꺾어 속으로 접습니다.',hint:'왼쪽 끝 가까이의 초록 점선을 따라 끝을 아래로 꺾습니다.',
+     line:ln([-0.6,0],22.5,[-1.3,0.05]),dir:'inside',sel:'A'},
+    {type:'finish',text:'목이 길고 꼬리가 아래로 내려간 공룡 완성. 완성 버튼을 눌러 보세요.'}
+   ]},
+ { id:'frog', name:'점프 개구리', emoji:'🐸', level:3, tech:'계단접기', time:'7분', front:'#fef3c7', back:'#22c55e',
+   paper:rectPts(1,1.5),
+   steps:[
+    {type:'crease',text:'종이를 세로로 반 접었다가 펴서 가운데 선을 만듭니다.',hint:'위아래 변의 한가운데를 맞춰 접고, 꾹 눌러 자국을 낸 뒤 폅니다.',
+     line:{a:[0,-1.5],b:[0,1.5],from:[0.5,0]},dir:'valley'},
+    {type:'fold',text:'위쪽 오른쪽 모서리를 가운데 선에 맞춰 접습니다. 윗변이 가운데 선에 딱 맞습니다.',hint:'위쪽 가운데 점에서 시작하는 45° 선입니다.',
+     line:{a:[0,-1.5],b:[1,-0.5],from:[0.9,-1.4]},dir:'valley'},
+    {type:'fold',text:'왼쪽 모서리도 똑같이 접어 개구리 머리를 만듭니다.',hint:'오른쪽과 좌우 대칭이 되게 접습니다.',
+     line:{a:[0,-1.5],b:[-1,-0.5],from:[-0.9,-1.4]},dir:'valley'},
+    {type:'fold',text:'오른쪽 옆면을 가운데 선 쪽으로 접습니다.',hint:'가운데 선과 오른쪽 변의 한가운데를 따라 접습니다.',
+     line:{a:[0.5,-2],b:[0.5,2],from:[0.9,0]},dir:'valley'},
+    {type:'fold',text:'왼쪽 옆면도 똑같이 접습니다. 몸이 좁아집니다.',hint:'오른쪽과 좌우 대칭이 되게 접습니다.',
+     line:{a:[-0.5,-2],b:[-0.5,2],from:[-0.9,0]},dir:'valley'},
+    {type:'fold',text:'아래쪽을 위로 접어 올립니다. (용수철 만들기 ①)',hint:'아래 끝에서 길이의 절반쯤 위에 있는 가로선입니다.',
+     line:{a:[-2,0.8],b:[2,0.8],from:[0,1.3]},dir:'valley',tagMoved:'F'},
+    {type:'fold',text:'올라온 끝을 다시 아래로 접습니다. 지그재그(Z) 모양이 됩니다. (용수철 만들기 ②)',hint:'올라온 부분의 한가운데 선을 따라 끝을 아래로 접습니다.',
+     line:{a:[-2,0.45],b:[2,0.45],from:[0,0.2]},dir:'valley',sel:'F'},
+    {type:'finish',text:'Z 접기 용수철이 있는 점프 개구리 완성. 완성 버튼을 누르고 개구리를 눌러 점프시켜 보세요.'}
+   ]},
+ { id:'pocket', name:'사각주머니 접기 (기본형)', emoji:'🔲', level:2, tech:'사각 기본형 모으기', time:'4분', front:'#fff7ed', back:'#f97316',
+   paper:rectPts(1,1),
+   steps:pocketSteps().concat([{type:'finish',text:'사각주머니 완성. 아래쪽 열린 곳에 네 모서리가 모여 있습니다. 겹 사이를 벌리면 주머니가 열립니다. 이 모양에서 이어서 연을 접어 볼 수 있습니다.'}])},
+ { id:'kite', name:'연 (사각주머니에서)', emoji:'🪁', level:3, tech:'사각 기본형 응용', time:'5분', front:'#fff7ed', back:'#ef4444',
+   paper:rectPts(1,1),
+   steps:pocketSteps().concat([
+    {type:'fold',text:'왼쪽 아래 변을 가운데 세로선에 맞춰 접습니다. 네 겹이 한꺼번에 접힙니다.',hint:'아래 꼭짓점에서 시작해 위로 올라가는 점선입니다. 왼쪽 아래 변이 가운데 선에 딱 맞습니다.',
+     line:st=>kiteLine(st,-1),dir:'valley'},
+    {type:'fold',text:'오른쪽 아래 변도 똑같이 접습니다. 연 모양이 됩니다.',hint:'왼쪽과 좌우 대칭으로 접습니다.',line:st=>kiteLine(st,1),dir:'valley'},
+    {type:'finish',text:'하늘로 날아오를 연 완성. 완성 버튼을 눌러 연을 날려 보세요.'}
+   ])},
+ { id:'jet', name:'쉬운 전투기', emoji:'🛩️', level:2, tech:'골접기 반복', time:'6분', front:'#94a3b8', back:'#1e3a8a',
+   paper:rectPts(1,1.5),
+   steps:[
+    {type:'crease',text:'종이를 세로로 반 접었다 펴서 가운데 선을 만듭니다.',hint:'위아래 변의 한가운데를 맞춰 접고 폅니다.',line:{a:[0,-1.5],b:[0,1.5],from:[0.5,0]},dir:'valley'},
+    {type:'fold',text:'위쪽 오른쪽 모서리를 가운데 선에 맞춰 접습니다.',hint:'위쪽 가운데 점에서 시작하는 45° 선입니다.',line:{a:[0,-1.5],b:[1,-0.5],from:[0.9,-1.4]},dir:'valley'},
+    {type:'fold',text:'왼쪽 모서리도 똑같이 접어 뾰족한 코를 만듭니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[0,-1.5],b:[-1,-0.5],from:[-0.9,-1.4]},dir:'valley'},
+    {type:'fold',text:'오른쪽 빗변을 다시 가운데 선에 맞춰 접습니다. 코가 더 뾰족해집니다.',hint:'코 끝에서 시작하는 점선입니다.',line:{a:[0,-1.5],b:[0.3827*3.2,-1.5+0.9239*3.2],from:[0.95,-0.4]},dir:'valley'},
+    {type:'fold',text:'왼쪽 빗변도 똑같이 접습니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[0,-1.5],b:[-0.3827*3.2,-1.5+0.9239*3.2],from:[-0.95,-0.4]},dir:'valley'},
+    {type:'fold',text:'오른쪽 아래 모서리를 안쪽으로 접어 날개 끝을 비스듬하게 만듭니다.',hint:'아래 변의 가운데쯤에서 오른쪽 변 위쪽으로 올라가는 점선입니다.',line:{a:[0.45,1.5],b:[1,0.5],from:[0.95,1.4]},dir:'valley'},
+    {type:'fold',text:'왼쪽 아래 모서리도 똑같이 접습니다.',hint:'좌우 대칭으로 접습니다.',line:{a:[-0.45,1.5],b:[-1,0.5],from:[-0.95,1.4]},dir:'valley'},
+    {type:'fold',text:'맨 아래 가장자리를 조금 위로 접어 꼬리 모양을 만듭니다.',hint:'아래 변과 나란한 가로 점선입니다.',line:{a:[-2,1.2],b:[2,1.2],from:[0,1.45]},dir:'valley'},
+    {type:'finish',text:'뾰족한 코와 비스듬한 날개의 전투기 완성. 완성 버튼을 눌러 날려 보세요.'}
+   ]},
+ { id:'cicada', name:'매미', emoji:'', level:4, time:'8분', front:'#f7f7f2', back:'#4d7c0f', tech:'앞뒤 층 골라 접기',
+   paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],
+   steps:[
+    {type:'fold',text:'흰 면이 위로 오게 놓고, 아래 꼭짓점을 위 꼭짓점에 맞춰 반으로 접습니다. 꼭짓점이 위를 향한 삼각형이 됩니다.',hint:'가운데 가로선을 따라 접습니다.',
+     line:{a:[-2,0],b:[2,0],from:[0,1]},dir:'valley',tagMoved:'F',tagStat:'B'},
+    {type:'fold',text:'오른쪽 꼭짓점을 위 꼭짓점에 맞춰 접어 올립니다. 두 겹이 함께 접힙니다.',hint:'아랫변 가운데에서 오른쪽 위로 45° 올라가는 선입니다.',
+     line:{a:[-2,2],b:[2,-2],from:[1.3,-0.02]},dir:'valley',tagMoved:'WR'},
+    {type:'fold',text:'왼쪽 꼭짓점도 위 꼭짓점에 맞춰 접어 올립니다. 마름모가 됩니다.',hint:'오른쪽과 좌우 대칭입니다.',
+     line:{a:[2,2],b:[-2,-2],from:[-1.3,-0.02]},dir:'valley',tagMoved:'WL'},
+    {type:'fold',text:'오른쪽 날개(방금 올린 부분)의 위 끝을 아래로 접어 내립니다. 끝이 아랫변 밖으로 조금 나오고 바깥쪽으로 벌어지게 합니다.',hint:'오른쪽 모서리에서 가운데 선 중간쯤으로 이어지는 선입니다. 날개 두 겹만 접힙니다.',
+     line:{a:[0.7071+0.9597*3,-0.7071-0.2811*3],b:[0.7071-0.9597*3,-0.7071+0.2811*3],from:[0,-1.35]},dir:'valley',sel:'WR',tagMoved:'WR2'},
+    {type:'fold',text:'왼쪽 날개도 같은 방법으로 왼쪽 아래로 접어 내립니다.',hint:'오른쪽 날개와 좌우 대칭입니다.',
+     line:{a:[-0.7071-0.9597*3,-0.7071-0.2811*3],b:[-0.7071+0.9597*3,-0.7071+0.2811*3],from:[0,-1.35]},dir:'valley',sel:'WL',tagMoved:'WL2'},
+    {type:'fold',text:'위 꼭짓점의 앞쪽 한 겹만 아래로 접어 내립니다.',hint:'날개 위쪽을 지나는 가로선입니다. 뒤쪽 겹은 그대로 둡니다.',
+     line:{a:[-2,-0.8],b:[2,-0.8],from:[0,-1.3]},dir:'valley',sel:'F',tagMoved:'F1'},
+    {type:'fold',text:'남은 뒤쪽 한 겹을 조금 더 위에서 접어 내립니다. 앞 겹의 띠가 아래로 보이도록 간격을 둡니다.',hint:'앞의 선보다 조금 위쪽 가로선입니다. 이 두 겹이 매미의 머리가 됩니다.',
+     line:{a:[-2,-0.95],b:[2,-0.95],from:[0,-1.35]},dir:'valley',sel:'B',tagMoved:'B1'},
+    {type:'fold',text:'오른쪽 위 모서리를 비스듬히 뒤로 접어 몸통을 좁힙니다. (산접기)',hint:'머리 오른쪽에서 날개 바깥쪽으로 내려가는 비스듬한 선입니다. 모든 겹이 함께 뒤로 넘어갑니다.',
+     line:{a:[0.42-0.152*3,-0.95-0.9885*3],b:[0.42+0.152*3,-0.95+0.9885*3],from:[1,-0.7]},dir:'mountain'},
+    {type:'fold',text:'왼쪽 위 모서리도 같은 방법으로 뒤로 접습니다. (산접기)',hint:'오른쪽과 좌우 대칭입니다.',
+     line:{a:[-0.42+0.152*3,-0.95-0.9885*3],b:[-0.42-0.152*3,-0.95+0.9885*3],from:[-1,-0.7]},dir:'mountain'},
+    {type:'finish',text:'매미 완성. 위쪽 두 겹이 머리, 아래로 비스듬히 내려온 두 장이 날개입니다.'}
+   ]},
+ { id:'house', name:'집 (눌러접기)', emoji:'', level:4, time:'6분', front:'#fafaf9', back:'#9a3412', tech:'눌러접기', approxNote:true,
+   paper:rectPts(1,1),
+   steps:[
+    {type:'fold',text:'위쪽 절반을 아래로 접어 반으로 만듭니다. 접힌 변이 위로 갑니다.',hint:'가운데 가로선을 따라 접습니다.',
+     line:{a:[-2,0],b:[2,0],from:[0,-0.8]},dir:'valley',tagMoved:'F',tagStat:'K'},
+    {type:'crease',text:'왼쪽과 오른쪽을 맞춰 접었다 펴서 가운데 세로 자국을 냅니다.',hint:'가운데 세로선입니다.',
+     line:{a:[0,-2],b:[0,3],from:[0.5,0.5]},dir:'valley'},
+    {type:'fold',text:'왼쪽 변을 가운데 자국에 맞춰 접습니다.',hint:'왼쪽 변과 가운데 선의 한가운데 세로선입니다.',
+     line:{a:[-0.5,-2],b:[-0.5,3],from:[-0.9,0.5]},dir:'valley',tagMoved:t=>t+'L'},
+    {type:'fold',text:'오른쪽 변도 가운데 자국에 맞춰 접습니다.',hint:'왼쪽과 좌우 대칭입니다.',
+     line:{a:[0.5,-2],b:[0.5,3],from:[0.9,0.5]},dir:'valley',tagMoved:t=>t+'R'},
+    {type:'fold',squash:true,text:'눌러접기: 왼쪽 날개의 겹 사이를 벌려 바깥 겹을 왼쪽으로 펼치고, 위쪽을 눌러 납작한 삼각 지붕을 만듭니다.',hint:'날개의 바깥 겹을 왼쪽으로 끌어 넘기면 지붕 모양 두 접기가 이어서 저절로 접힙니다.',
+     line:{a:[-0.5,-2],b:[-0.5,3],from:[-0.25,0.5]},dir:'mountain',sel:'KL',tagMoved:'KLo',
+     then:[{line:{a:[1.5,-2],b:[-2.5,2],from:[-0.95,0.05]},dir:'valley',sel:'KLo',tagMoved:'KLt'},
+           {line:{a:[-2.5,-2],b:[1.5,2],from:[-0.05,0.05]},dir:'valley',sel:'FL',tagMoved:'FLt'}]},
+    {type:'fold',squash:true,text:'오른쪽 날개도 같은 방법으로 눌러접어 지붕을 만듭니다.',hint:'바깥 겹을 오른쪽으로 끌어 넘깁니다.',
+     line:{a:[0.5,-2],b:[0.5,3],from:[0.25,0.5]},dir:'mountain',sel:'KR',tagMoved:'KRo',
+     then:[{line:{a:[-1.5,-2],b:[2.5,2],from:[0.95,0.05]},dir:'valley',sel:'KRo',tagMoved:'KRt'},
+           {line:{a:[2.5,-2],b:[-1.5,2],from:[0.05,0.05]},dir:'valley',sel:'FR',tagMoved:'FRt'}]},
+    {type:'finish',text:'집 완성. 양쪽 지붕은 눌러접기로, 가운데는 원래 접힌 변이 지붕 꼭대기가 됩니다.'}
+   ]},
+ { id:'kabuto', name:'사무라이 투구', emoji:'', level:4, time:'9분', front:'#b91c1c', back:'#1f2937', tech:'층 골라 접기 · 뿔 만들기',
+   paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],
+   steps:[
+    {type:'fold',text:'위 꼭짓점을 아래 꼭짓점에 맞춰 반으로 접습니다. 꼭짓점이 아래를 향한 삼각형이 됩니다.',hint:'가운데 가로선을 따라 접습니다.',
+     line:{a:[-2,0],b:[2,0],from:[0,-1]},dir:'valley',tagMoved:'F',tagStat:'B'},
+    {type:'fold',text:'오른쪽 꼭짓점을 아래 꼭짓점에 맞춰 접어 내립니다.',hint:'윗변 가운데에서 오른쪽 아래로 45° 내려가는 선입니다.',
+     line:{a:[-2,-2],b:[2,2],from:[1.3,0.05]},dir:'valley',tagMoved:'R'},
+    {type:'fold',text:'왼쪽 꼭짓점도 아래 꼭짓점에 맞춰 접어 내립니다. 마름모가 됩니다.',hint:'오른쪽과 좌우 대칭입니다.',
+     line:{a:[2,-2],b:[-2,2],from:[-1.3,0.05]},dir:'valley',tagMoved:'L'},
+    {type:'fold',text:'앞쪽 두 날개의 아래 끝을 위 꼭짓점까지 접어 올립니다. 두 날개가 함께 접힙니다.',hint:'마름모의 가운데 가로선입니다. 뒤쪽 큰 삼각형은 움직이지 않습니다.',
+     line:{a:[-2,R2/2],b:[2,R2/2],from:[0,1.3]},dir:'valley',sel:['R','L'],tagMoved:t=>t+'2'},
+    {type:'fold',text:'오른쪽 날개의 위 끝을 바깥으로 비스듬히 접어 뿔을 만듭니다.',hint:'가운데 선 중간쯤에서 오른쪽 위로 가파르게 올라가는 선입니다.',
+     line:{a:[0+0.447*3,0.5-0.894*3],b:[0-0.447*3,0.5+0.894*3],from:[0.03,0.02]},dir:'valley',sel:'R2',tagMoved:'R3'},
+    {type:'fold',text:'왼쪽 날개의 위 끝도 바깥으로 접어 반대쪽 뿔을 만듭니다.',hint:'오른쪽 뿔과 좌우 대칭입니다.',
+     line:{a:[0-0.447*3,0.5-0.894*3],b:[0+0.447*3,0.5+0.894*3],from:[-0.03,0.02]},dir:'valley',sel:'L2',tagMoved:'L3'},
+    {type:'fold',text:'아래 꼭짓점의 앞쪽 한 겹만 위로 접어 올립니다. 끝이 날개 아랫변 조금 아래에 오게 합니다.',hint:'아래 꼭짓점 위쪽의 가로선입니다. 뒤쪽 겹은 그대로 둡니다.',
+     line:{a:[-2,0.98],b:[2,0.98],from:[0,1.35]},dir:'valley',sel:'F',tagMoved:'F2'},
+    {type:'fold',text:'올린 부분을 날개 아랫변을 따라 한 번 더 접어 올려 챙을 만듭니다.',hint:'날개 아랫변과 같은 높이의 가로선입니다.',
+     line:{a:[-2,R2/2],b:[2,R2/2],from:[0,0.9]},dir:'valley',sel:['F','F2'],tagMoved:'F3'},
+    {type:'fold',text:'남은 뒤쪽 삼각형을 뒤로 접어 올립니다. (산접기)',hint:'챙과 같은 높이의 가로선입니다. 뒤쪽 한 겹만 뒤로 넘어갑니다.',
+     line:{a:[-2,R2/2],b:[2,R2/2],from:[0,1.2]},dir:'mountain',sel:'B',tagMoved:'B2'},
+    {type:'finish',text:'사무라이 투구 완성. 아래쪽 틈을 벌리면 머리에 쓸 수 있는 모양이 됩니다.'}
+   ]},
+ { id:'balloon', name:'물풍선', emoji:'', level:5, time:'12분', front:'#f8fafc', back:'#2563eb', tech:'풍선 기본형 · 끼워 넣기',
+   paper:rectPts(1,1),
+   steps:[
+    {type:'crease',text:'대각선으로 접었다 펴서 자국을 냅니다.',hint:'모서리끼리 맞춰 접고 폅니다.',line:{a:[-2,-2],b:[2,2],from:[0.5,-0.5]},dir:'mountain'},
+    {type:'crease',text:'다른 대각선도 접었다 폅니다.',hint:'반대쪽 모서리끼리 맞춥니다.',line:{a:[2,-2],b:[-2,2],from:[-0.5,-0.5]},dir:'mountain'},
+    {type:'fold',gather:'edge',text:'풍선 기본형으로 모읍니다. 표시된 변의 가운데 점을 잡고 중심 원까지 끌면, 반으로 접힌 뒤 양 끝이 안쪽으로 접혀 들어가 삼각형이 됩니다.',hint:'변의 가운데 점 중 아무거나 잡고 중심까지 끕니다.',
+     line:{a:[-2,0],b:[2,0],from:[0,-0.8]},dir:'valley',tagMoved:'F',tagStat:'K',
+     then:[{line:{a:[2,-2],b:[-2,2],from:[-0.9,0.1]},dir:'inside',tagMoved:t=>'I'+t},{line:{a:[-2,-2],b:[2,2],from:[0.9,0.1]},dir:'inside',tagMoved:t=>'I'+t}]},
+    {type:'fold',text:'앞쪽 한 겹의 오른쪽 아래 모서리를 꼭대기까지 접어 올립니다. 왼쪽도 이어서 접힙니다.',hint:'아래 모서리와 꼭대기를 잇는 선의 수직이등분선입니다.',
+     line:{a:[3,-2],b:[-2,3],from:[0.9,0.9]},dir:'valley',sel:['F','IF'],tagMoved:'F1',
+     then:[{line:{a:[-3,-2],b:[2,3],from:[-0.9,0.9]},dir:'valley',sel:['F','IF'],tagMoved:'F1'}]},
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    {type:'fold',text:'이쪽도 앞쪽 한 겹의 아래 모서리 두 개를 꼭대기까지 접어 올립니다.',hint:'앞면과 같은 선입니다.',
+     line:{a:[3,-2],b:[-2,3],from:[0.9,0.9]},dir:'valley',sel:['K','IK'],tagMoved:'K1',
+     then:[{line:{a:[-3,-2],b:[2,3],from:[-0.9,0.9]},dir:'valley',sel:['K','IK'],tagMoved:'K1'}]},
+    {type:'fold',text:'마름모의 오른쪽 모서리를 가운데 세로선에 맞춰 접습니다. 왼쪽도 이어서 접힙니다.',hint:'오른쪽 모서리와 가운데 선의 한가운데 세로선입니다. 앞쪽 겹만 접힙니다.',
+     line:{a:[0.25,-3],b:[0.25,3],from:[0.45,0.5]},dir:'valley',sel:['K','IK','K1'],tagMoved:'K2',
+     then:[{line:{a:[-0.25,-3],b:[-0.25,3],from:[-0.45,0.5]},dir:'valley',sel:['K','IK','K1'],tagMoved:'K2'}]},
+    {type:'fold',text:'위쪽에 남은 두 날개 끝을 아래로 접어 내립니다.',hint:'옆 모서리 높이의 가로선입니다.',
+     line:{a:[-2,0.25],b:[2,0.25],from:[0,0.05]},dir:'valley',sel:'K1',tagMoved:'K3'},
+    {type:'fold',text:'끼워 넣기: 내린 작은 삼각형을 옆 삼각형의 주머니 속으로 접어 넣습니다. 반대쪽도 이어서 들어갑니다.',hint:'작은 삼각형의 아랫변을 따라 접으면 옆 삼각형의 겹 사이로 들어갑니다.',
+     line:{a:[2.5,-2],b:[-2,2.5],from:[0.03,0.3]},dir:'tuck',sel:p=>p.tag==='K3'&&p.pts.every(q=>q[0]>-1e-6),tagMoved:'K4',
+     then:[{line:{a:[-2.5,-2],b:[2,2.5],from:[-0.03,0.3]},dir:'tuck',sel:'K3',tagMoved:'K4'}]},
+    {type:'flip',text:'종이를 뒤집습니다.'},
+    {type:'fold',text:'이쪽도 양 옆 모서리를 가운데 세로선에 맞춰 접습니다.',hint:'앞에서 한 것과 같은 선입니다.',
+     line:{a:[0.25,-3],b:[0.25,3],from:[0.45,0.5]},dir:'valley',sel:['F','IF','F1'],tagMoved:'F2',
+     then:[{line:{a:[-0.25,-3],b:[-0.25,3],from:[-0.45,0.5]},dir:'valley',sel:['F','IF','F1'],tagMoved:'F2'}]},
+    {type:'fold',text:'위쪽 두 날개 끝을 아래로 접어 내립니다.',hint:'옆 모서리 높이의 가로선입니다.',
+     line:{a:[-2,0.25],b:[2,0.25],from:[0,0.05]},dir:'valley',sel:'F1',tagMoved:'F3'},
+    {type:'fold',text:'작은 삼각형들을 옆 삼각형의 주머니 속으로 끼워 넣습니다.',hint:'앞에서 한 끼워 넣기와 같습니다.',
+     line:{a:[2.5,-2],b:[-2,2.5],from:[0.03,0.3]},dir:'tuck',sel:p=>p.tag==='F3'&&p.pts.every(q=>q[0]>-1e-6),tagMoved:'F4',
+     then:[{line:{a:[-2.5,-2],b:[2,2.5],from:[-0.03,0.3]},dir:'tuck',sel:'F3',tagMoved:'F4'}]},
+    {type:'finish',text:'물풍선 완성. 아래 꼭짓점의 작은 구멍으로 바람을 불어 넣으면 정육면체에 가까운 풍선이 됩니다. (부풀리는 동작은 화면에서 표현하지 않습니다.)'}
+   ]},
+
+ { id:'ddakji', name:'딱지 (2장)', emoji:'', level:3, time:'8분', front:'#f8fafc', back:'#eab308', tech:'여러 장 조립 · 띠 접기',
+   paper:rectPts(1,1),
+   sheets:[{pts:[[-2.6,-1],[-0.6,-1],[-0.6,1],[-2.6,1]],tag:'a'},{pts:[[0.6,-1],[2.6,-1],[2.6,1],[0.6,1]],tag:'b',side:1}],
+   steps:[].concat(
+    ddakjiStrip(-1.6,'a','왼쪽 종이'),
+    ddakjiStrip(1.6,'b','오른쪽 종이'),
+    [
+    {type:'place',sel:'a',move:[1.6,0],text:'왼쪽 종이를 화면 가운데로 옮겨 세로로 놓습니다.',label:'가운데에 놓기'},
+    {type:'place',sel:'b',move:[-1.6,0],rot:90,text:'오른쪽 종이를 90° 돌려 가로로 눕혀 가운데에서 십자가 되게 겹쳐 놓습니다.',label:'십자로 놓기'},
+    {type:'fold',text:'위쪽 팔을 가운데 정사각형 위로 접어 덮습니다.',hint:'가운데 정사각형의 위쪽 변이 접는 선입니다.',line:{a:[-3,-1/3],b:[3,-1/3],from:[0,-0.8]},dir:'valley',sel:'a',tagMoved:'p1'},
+    {type:'fold',text:'오른쪽 팔을 가운데 정사각형 위로 접어 덮습니다.',hint:'가운데 정사각형의 오른쪽 변이 접는 선입니다.',line:{a:[1/3,-3],b:[1/3,3],from:[0.8,0]},dir:'valley',sel:'b',tagMoved:'p2'},
+    {type:'fold',text:'아래쪽 팔을 가운데 정사각형 위로 접어 덮습니다.',hint:'가운데 정사각형의 아래쪽 변이 접는 선입니다.',line:{a:[-3,1/3],b:[3,1/3],from:[0,0.8]},dir:'valley',sel:'a',tagMoved:'p3'},
+    {type:'fold',text:'왼쪽 팔을 가운데 정사각형 위로 접어 덮습니다.',hint:'가운데 정사각형의 왼쪽 변이 접는 선입니다.',line:{a:[-1/3,-3],b:[-1/3,3],from:[-0.8,0]},dir:'valley',sel:'b',tagMoved:'p4'},
+    {type:'place',under:true,sel:'p4',target:'p1',text:'왼쪽 팔 끝을 처음 접은 위쪽 팔 아래로 밀어 넣습니다. 네 개의 팔이 서로 물려 바람개비 모양이 됩니다.',label:'끼워 넣기'},
+    {type:'finish',text:'딱지 완성. 네 개의 삼각형이 바람개비 모양으로 맞물렸습니다.'}
+   ])},
+
+ { id:'shuriken', name:'표창 (2장)', emoji:'', level:3, time:'7분', front:'#f8fafc', back:'#0ea5e9', tech:'여러 장 조립 · 띠 접기 · 평면 근사',
+   paper:rectPts(1,1),
+   sheets:[{pts:[[-2.6,-1],[-0.6,-1],[-0.6,1],[-2.6,1]],tag:'a'},{pts:[[0.6,-1],[2.6,-1],[2.6,1],[0.6,1]],tag:'b',side:1}],
+   steps:[].concat(
+    shurikenStrip(-1.6,'a','왼쪽 종이'),
+    shurikenStrip(1.6,'b','오른쪽 종이'),
+    [
+    {type:'place',sel:'a',move:[2.35,0],text:'왼쪽 종이를 화면 가운데로 옮겨 세로로 놓습니다.',label:'가운데에 놓기'},
+    {type:'place',sel:'b',move:[-0.85,0],rot:90,text:'오른쪽 종이를 90° 돌려 가로로 눕혀, 가운데에서 십자가 되게 겹칩니다. 네 개의 날이 바람개비처럼 뻗습니다.',label:'십자로 놓기'},
+    {type:'finish',text:'표창 완성(평면 표현). 실제로는 한 조각의 끝을 다른 조각의 접힌 틈에 끼우고 안쪽 날개를 접어 입체로 조립합니다. 이 화면은 위에서 본 모양을 평면으로 근사한 것입니다.'}
+   ])},
+
+ { id:'envelope', name:'편지봉투', emoji:'✉️', level:1, time:'3분', front:'#fde68a', back:'#f43f5e', tech:'네 귀 접기(블린츠)',
+   paper:[[0,-R2],[R2,0],[0,R2],[-R2,0]],
+   steps:[
+    {type:'fold',text:'마름모로 놓고, 왼쪽 꼭짓점을 가운데 점에 맞춰 접습니다.',hint:'왼쪽 꼭짓점과 가운데의 한가운데를 지나는 세로선입니다.',line:{a:[-R2/2,-3],b:[-R2/2,3],from:[-1.2,0]},dir:'valley'},
+    {type:'fold',text:'오른쪽 꼭짓점도 가운데 점에 맞춰 접습니다.',hint:'왼쪽과 좌우 대칭입니다.',line:{a:[R2/2,-3],b:[R2/2,3],from:[1.2,0]},dir:'valley'},
+    {type:'fold',text:'아래 꼭짓점을 가운데 점에 맞춰 위로 접어 올립니다.',hint:'두 옆 접힌 부분의 아래 끝을 잇는 가로선입니다.',line:{a:[-3,R2/2],b:[3,R2/2],from:[0,1.2]},dir:'valley'},
+    {type:'fold',text:'위 꼭짓점도 가운데 점에 맞춰 아래로 접습니다. 네 모서리가 가운데서 만나는 봉투가 됩니다.',hint:'위쪽 두 모서리를 잇는 가로선입니다.',line:{a:[-3,-R2/2],b:[3,-R2/2],from:[0,-1.2]},dir:'valley'},
+    {type:'finish',text:'편지봉투 완성. 위쪽 덮개를 열고 쪽지를 넣어 보세요. 정사각형 모양에 X자 접힌 선이 생깁니다.'}
+   ]},
+ { id:'cushion', name:'방석 (네 귀 두 번 접기)', emoji:'🟧', level:2, time:'4분', front:'#fdba74', back:'#7c3aed', tech:'네 귀 접기 반복',
+   paper:rectPts(1,1),
+   steps:[
+    {type:'fold',text:'왼쪽 위 모서리를 가운데 점에 맞춰 접습니다.',hint:'왼쪽 변 가운데와 위쪽 변 가운데를 잇는 대각선입니다.',line:{a:[-1,0],b:[0,-1],from:[-0.9,-0.9]},dir:'valley'},
+    {type:'fold',text:'오른쪽 위 모서리도 가운데 점에 맞춰 접습니다.',hint:'위쪽 변 가운데와 오른쪽 변 가운데를 잇는 대각선입니다.',line:{a:[1,0],b:[0,-1],from:[0.9,-0.9]},dir:'valley'},
+    {type:'fold',text:'오른쪽 아래 모서리도 가운데 점에 맞춰 접습니다.',hint:'오른쪽 변 가운데와 아래쪽 변 가운데를 잇는 대각선입니다.',line:{a:[1,0],b:[0,1],from:[0.9,0.9]},dir:'valley'},
+    {type:'fold',text:'왼쪽 아래 모서리도 가운데 점에 맞춰 접습니다. 마름모가 됩니다.',hint:'왼쪽 변 가운데와 아래쪽 변 가운데를 잇는 대각선입니다.',line:{a:[-1,0],b:[0,1],from:[-0.9,0.9]},dir:'valley'},
+    {type:'fold',text:'이번에는 마름모의 왼쪽 꼭짓점을 다시 가운데 점에 맞춰 접습니다.',hint:'가운데에서 왼쪽 꼭짓점까지의 한가운데를 지나는 세로선입니다.',line:{a:[-0.5,-3],b:[-0.5,3],from:[-0.9,0]},dir:'valley'},
+    {type:'fold',text:'오른쪽 꼭짓점도 가운데 점에 맞춰 접습니다.',hint:'왼쪽과 좌우 대칭입니다.',line:{a:[0.5,-3],b:[0.5,3],from:[0.9,0]},dir:'valley'},
+    {type:'fold',text:'위쪽 꼭짓점도 가운데 점에 맞춰 접어 내립니다.',hint:'가운데에서 위쪽 꼭짓점까지의 한가운데를 지나는 가로선입니다.',line:{a:[-3,-0.5],b:[3,-0.5],from:[0,-0.9]},dir:'valley'},
+    {type:'fold',text:'아래쪽 꼭짓점도 가운데 점에 맞춰 접어 올립니다.',hint:'위쪽과 좌우·상하 대칭입니다.',line:{a:[-3,0.5],b:[3,0.5],from:[0,0.9]},dir:'valley'},
+    {type:'finish',text:'방석 완성. 네 모서리가 가운데서 만나는 작은 정사각형 방석입니다. 뒤집어 보면 다른 무늬가 나타납니다.'}
+   ]},
+ { id:'house2', name:'집 (지붕 접기)', emoji:'🏠', level:1, time:'3분', front:'#fca5a5', back:'#fffaf0', tech:'골접기',
+   paper:rectPts(1,1),
+   steps:[
+    {type:'fold',text:'왼쪽 위 모서리를 안쪽으로 접어 지붕의 한쪽을 만듭니다.',hint:'위쪽 변 가운데에서 왼쪽 변 가운데로 내려가는 대각선입니다.',line:{a:[0,-1],b:[-1,0],from:[-0.9,-0.9]},dir:'valley'},
+    {type:'fold',text:'오른쪽 위 모서리도 접어 뾰족한 지붕을 만듭니다.',hint:'위쪽 변 가운데에서 오른쪽 변 가운데로 내려가는 대각선입니다.',line:{a:[0,-1],b:[1,0],from:[0.9,-0.9]},dir:'valley'},
+    {type:'fold',text:'아래쪽 가장자리를 조금 위로 접어 집의 바닥 둘레를 만듭니다.',hint:'아래 변과 나란한 가로선입니다.',line:{a:[-3,0.8],b:[3,0.8],from:[0,1]},dir:'valley'},
+    {type:'finish',text:'지붕이 뾰족한 집 모양 완성. 문과 창문을 그려 넣어 보세요.'}
+   ]},
+];
+/* 사각주머니 만들기 공통 단계 */
+function pocketSteps(){
+  return [
+    {type:'crease',text:'색종이를 대각선으로 반 접었다 펴서 접는 선을 만듭니다.',hint:'모서리와 모서리를 맞춰 접고 꾹 눌러 자국을 낸 뒤 폅니다.',
+     line:{a:[-1,-1],b:[1,1],from:[0.5,-0.5]},dir:'mountain'},
+    {type:'crease',text:'다른 대각선도 접었다 폅니다. 가운데에서 선이 X 모양으로 만납니다.',hint:'반대쪽 모서리끼리 맞춰 접고 폅니다.',
+     line:{a:[1,-1],b:[-1,1],from:[-0.5,-0.5]},dir:'mountain'},
+    {type:'fold',gather:true,text:'꼭짓점 하나를 잡고 가운데(동그라미)로 끌어 모읍니다. 접은 선이 저절로 접히면서 네 꼭짓점이 한 점에 모입니다.',hint:'네 꼭짓점 중 아무거나 잡고 가운데 점까지 쭉 끕니다. 가운데 선이 골로, 대각선이 산으로 접히며 납작하게 모입니다.',
+     line:{a:[2,-2],b:[-2,2],from:[-0.9,-0.9]},dir:'valley',
+     then:[{line:{a:[-2,0],b:[2,0],from:[0.9,-0.9]},dir:'inside',tagMoved:'I'},{line:{a:[0,-2],b:[0,2],from:[-0.9,0.9]},dir:'inside',tagMoved:'I'}]},
+    {type:'flip',rot:45,text:'종이를 시계 방향으로 45° 돌려서 네 모서리가 모인 곳이 아래로 가게 합니다.'}
+  ];
+}
+/* 연 만들기: 사각주머니(마름모 모양)의 아래 꼭짓점에서 위로 올라가는 각의 이등분선 */
+function kiteLine(st,side){
+  const b=bbox(st), h=(b.maxy-b.miny)/2, cy=(b.miny+b.maxy)/2, cx=b.maxx-h;
+  const O=[cx,b.miny], C=[cx,b.maxy], M=[cx+side*h,cy];
+  const u1=[(M[0]-C[0]),(M[1]-C[1])], l1=Math.hypot(...u1), u2=[(O[0]-C[0]),(O[1]-C[1])], l2=Math.hypot(...u2);
+  const d=[u1[0]/l1+u2[0]/l2,u1[1]/l1+u2[1]/l2], l=Math.hypot(...d);
+  return {a:C,b:[C[0]+d[0]/l,C[1]+d[1]/l],from:M};
+}
+
+const SOON=[
+ {em:'',name:'학',need:'꽃잎접기와 새 기본형이 필요합니다.'},
+ {em:'',name:'백합',need:'꽃잎접기와 가라앉혀 접기가 필요합니다.'},
+ {em:'',name:'용',need:'여러 번의 꽃잎접기와 입체 성형이 필요합니다.'},
+];
+
+/* =====================================================================
+   기본 상태 / 캔버스
+   ===================================================================== */
+const $=s=>document.querySelector(s);
+const cv=$('#cv'), g=cv.getContext('2d');
+let DPR=1,CW=300,CH=300;
+let mode='home';           // home | guide | free
+let stack=[];              // 현재 보이는 종이 상태
+let anim=null;             // 진행 중인 접기 애니메이션
+let cam={cx:0,cy:0,s:100}, camT={cx:0,cy:0,s:100};
+let colors={front:'#3b82f6',back:'#fffaf0'};
+let G=null, F=null;        // 가이드 상태, 자유 접기 상태
+let hintOverlay=0, pulse=0;
+let drag=null;             // 포인터 상호작용 상태
+let speakOn=false;
+/* 저장소: localStorage가 막힌 환경에서는 메모리에만 임시 저장 */
+const MEM={};
+const store={volatile:false,
+  get(k){ try{ const v=localStorage.getItem(k); if(v!==null) return v; }catch(e){} return MEM[k]!==undefined?MEM[k]:null; },
+  set(k,v){ MEM[k]=v; try{ localStorage.setItem(k,v); }catch(e){ store.volatile=true; } }};
+let progress={stars:0,done:{}};
+try{ const p=JSON.parse(store.get('origami_v1')||'null'); if(p) progress=Object.assign(progress,p); }catch(e){}
+const saveProgress=()=>{ store.set('origami_v1',JSON.stringify(progress)); const n=MODELS.filter(m=>progress.done[m.id]).length; $('#starCount').textContent=`완료 ${n}/${MODELS.length}`; };
+
+function resize(){
+  const r=cv.parentElement.getBoundingClientRect();
+  DPR=Math.min(2,window.devicePixelRatio||1); CW=Math.max(100,r.width); CH=Math.max(100,r.height);
+  cv.width=CW*DPR; cv.height=CH*DPR; g.setTransform(DPR,0,0,DPR,0,0);
+  fitCamera(true);
+}
+window.addEventListener('resize',()=>{ if(mode!=='home') resize(); });
+const map=(x,y)=>[(x-cam.cx)*cam.s+CW/2,(y-cam.cy)*cam.s+CH/2];
+function toWorld(e){ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left-CW/2)/cam.s+cam.cx,(e.clientY-r.top-CH/2)/cam.s+cam.cy]; }
+function fitCamera(now){
+  if(!stack.length) return;
+  const b=bbox(stack), bw=Math.max(b.maxx-b.minx,0.6), bh=Math.max(b.maxy-b.miny,0.6);
+  const s=Math.min(CW*0.74/bw, CH*0.72/bh, Math.min(CW,CH)*0.36);
+  camT={cx:(b.minx+b.maxx)/2, cy:(b.miny+b.maxy)/2, s};
+  if(now) cam={...camT};
+}
+
+/* =====================================================================
+   그리기
+   ===================================================================== */
+function polyPath(gc,pts,mp){ gc.beginPath(); pts.forEach((q,i)=>{const [x,y]=mp(q[0],q[1]); i?gc.lineTo(x,y):gc.moveTo(x,y);}); gc.closePath(); }
+function drawPoly(gc,pts,fill,mp,o={}){
+  polyPath(gc,pts,mp);
+  gc.fillStyle=fill;
+  if(o.shadow){ gc.shadowColor='rgba(70,45,20,.32)'; gc.shadowBlur=o.shadow; gc.shadowOffsetY=2; }
+  gc.fill();
+  gc.shadowColor='transparent'; gc.shadowBlur=0; gc.shadowOffsetY=0;
+  if(o.shade){ gc.fillStyle='rgba(0,0,0,'+o.shade+')'; gc.fill(); }
+  gc.strokeStyle='rgba(60,40,20,.34)'; gc.lineWidth=1.2; gc.lineJoin='round'; gc.stroke();
+}
+function drawCreases(gc,p,mp){
+  if(!p.cs||!p.cs.length) return;
+  gc.save(); gc.lineWidth=2; gc.lineCap='round';
+  for(const g of p.cs){ const k=p.side?(g.k==='valley'?'mountain':'valley'):g.k, stl=DIRSTYLE[k];
+    gc.setLineDash(stl.dash.map(v=>v*0.6)); gc.strokeStyle=stl.col; gc.globalAlpha=.85;
+    const A=mp(g.a[0],g.a[1]),B=mp(g.b[0],g.b[1]); gc.beginPath(); gc.moveTo(A[0],A[1]); gc.lineTo(B[0],B[1]); gc.stroke(); }
+  gc.restore();
+}
+function drawStackTo(gc,st,mp,col,shadow=7){ for(const p of st){ drawPoly(gc,p.pts,p.side?col.back:col.front,mp,{shadow}); drawCreases(gc,p,mp); } }
+
+const DIRSTYLE={
+  valley:{col:'#e11d48',dash:[10,8],name:'골접기(앞으로)'},
+  mountain:{col:'#2563eb',dash:[16,6,4,6],name:'산접기(뒤로)'},
+  inside:{col:'#16a34a',dash:[3,6],name:'속으로 접기(역접기)'},
+  outside:{col:'#9333ea',dash:[18,5,3,5,3,5],name:'바깥 역접기'},
+  tuck:{col:'#ea580c',dash:[12,5,2,5],name:'끼워 넣기'},
+};
+const styleOf=d=>DIRSTYLE[d]||DIRSTYLE.valley;
+function drawFold(a){
+  const L=a.spec.L, th=a.theta, c=Math.cos(th), flipped=th>Math.PI/2;
+  const kind=a.spec.dir;
+  if(kind==='inside'||kind==='outside'){
+    const items=th<Math.PI/2
+      ? a.parts.slice().sort((p,q)=>p.oi-q.oi||(p.mv?1:0)-(q.mv?1:0))
+      : (foldOrder(a.parts,kind,a.spec.L)||a.parts);
+    const shade=0.18*Math.sin(th);
+    for(const it of items){
+      if(!it.mv){ drawPoly(g,it.poly.pts,it.poly.side?colors.back:colors.front,map,{shadow:7}); continue; }
+      const pts=it.poly.pts.map(q=>{const s=Math.max(0,sd(q,L));return [q[0]-L.nx*s*(1-c),q[1]-L.ny*s*(1-c)];});
+      const side=flipped?1-it.poly.side:it.poly.side;
+      drawPoly(g,pts,side?colors.back:colors.front,map,{shadow:9,shade});
+    }
+    return;
+  }
+  const stat=a.parts.filter(p=>!p.mv).map(p=>p.poly);
+  let mov=a.parts.filter(p=>p.mv).map(p=>p.poly);
+  if(flipped) mov=mov.slice().reverse();
+  const m2=mov.map(p=>({pts:p.pts.map(q=>{const s=Math.max(0,sd(q,L));return [q[0]-L.nx*s*(1-c),q[1]-L.ny*s*(1-c)];}),side:flipped?1-p.side:p.side}));
+  const shade=0.18*Math.sin(th);
+  const drawM=()=>m2.forEach(p=>drawPoly(g,p.pts,p.side?colors.back:colors.front,map,{shadow:9,shade}));
+  const drawS=()=>drawStackTo(g,stat,map,colors);
+  if(a.spec.dir==='mountain') { drawM(); drawS(); } else { drawS(); drawM(); }
+}
+function drawFlip(a){
+  if(a.rot){ drawStackTo(g,rotStack(stack,a.rot*a.theta/Math.PI),map,colors); return; }
+  const b=bbox(stack), cx=(b.minx+b.maxx)/2, c=Math.cos(a.theta), f=a.theta>Math.PI/2;
+  let st=f?stack.slice().reverse():stack;
+  for(const p of st){
+    const pts=p.pts.map(q=>[cx+(q[0]-cx)*c,q[1]]);
+    drawPoly(g,pts,(f?1-p.side:p.side)?colors.back:colors.front,map,{shadow:7,shade:0.15*Math.sin(a.theta)});
+  }
+}
+function unionClip(st){ g.beginPath(); for(const p of st){ p.pts.forEach((q,i)=>{const [x,y]=map(q[0],q[1]); i?g.lineTo(x,y):g.moveTo(x,y);}); g.closePath(); } g.clip(); }
+function drawGuideLine(L,dir,st,col){
+  g.save(); unionClip(st);
+  const A=map(L.x-L.dx*12,L.y-L.dy*12), B=map(L.x+L.dx*12,L.y+L.dy*12);
+  g.beginPath(); g.moveTo(...A); g.lineTo(...B);
+  const stl=styleOf(dir); g.setLineDash(stl.dash); g.lineWidth=3.4;
+  g.strokeStyle=col||stl.col; g.stroke(); g.restore();
+}
+function drawArrow(from,to,col){
+  const A=map(...from),B=map(...to), mx=(A[0]+B[0])/2, my=(A[1]+B[1])/2;
+  const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;
+  if(l<24) return;
+  const cx=mx-dy/l*l*0.22, cy=my+dx/l*l*0.22;
+  g.save(); g.strokeStyle=col; g.fillStyle=col; g.lineWidth=4; g.lineCap='round'; g.globalAlpha=.9;
+  g.beginPath(); g.moveTo(...A); g.quadraticCurveTo(cx,cy,B[0],B[1]); g.stroke();
+  const ang=Math.atan2(B[1]-cy,B[0]-cx);
+  g.beginPath(); g.moveTo(B[0],B[1]);
+  g.lineTo(B[0]-15*Math.cos(ang-0.45),B[1]-15*Math.sin(ang-0.45));
+  g.lineTo(B[0]-15*Math.cos(ang+0.45),B[1]-15*Math.sin(ang+0.45)); g.closePath(); g.fill(); g.restore();
+}
+function centroidOf(polys){
+  let sx=0,sy=0,sa=0;
+  for(const p of polys){ const a=area(p.pts); let cx=0,cy=0; p.pts.forEach(q=>{cx+=q[0];cy+=q[1];}); cx/=p.pts.length; cy/=p.pts.length; sx+=cx*a;sy+=cy*a;sa+=a; }
+  return sa?[sx/sa,sy/sa]:[0,0];
+}
+function ring(pt,col,r=9){ const [x,y]=map(...pt); g.save(); g.strokeStyle=col; g.lineWidth=3; g.beginPath(); g.arc(x,y,r,0,7); g.stroke(); g.restore(); }
+function dot(pt,col,r=5){ const [x,y]=map(...pt); g.save(); g.fillStyle=col; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); g.restore(); }
+
+function render(){
+  pulse+=0.06;
+  for(const k of ['cx','cy','s']) cam[k]+=(camT[k]-cam[k])*0.14;
+  tickAnim();
+  g.clearRect(0,0,CW,CH);
+  if(mode==='home'){ if(LV.on) lvClose(); if(V3.on) v3Close(); return; }
+  if(V3.on&&!anim){ drawV3(); return; }
+  if(LV.on&&!anim){ drawLayerView(); return; }
+  if(anim){ anim.flip?drawFlip(anim):drawFold(anim); }
+  else drawStackTo(g,stack,map,colors);
+  if(mode==='guide') drawGuideOverlay();
+  if(mode==='free') drawFreeOverlay();
+}
+function drawGatherOverlay(){
+    const C=gatherCenter(), cp=map(C[0],C[1]), pr=drag&&drag.type==='gather'?drag.p:0;
+    g.save(); g.lineWidth=3; g.strokeStyle='#ffd400'; g.fillStyle='rgba(255,212,0,.25)';
+    const r=16+4*Math.sin(pulse)+(1-pr)*6; g.beginPath(); g.arc(cp[0],cp[1],r,0,7); g.fill(); g.stroke();
+    if(!anim||drag){
+      const cs=drag&&drag.type==='gather'?[drag.corner]:gatherAnchors(gatherKind());
+      for(const q of cs){ const P=map(q[0],q[1]); g.globalAlpha=0.9; g.fillStyle='#ffd400'; g.strokeStyle='#92400e'; g.lineWidth=2.5;
+        g.beginPath(); g.arc(P[0],P[1],11+2.5*Math.sin(pulse),0,7); g.fill(); g.stroke();
+        if(!drag){ g.globalAlpha=0.6; g.setLineDash([6,6]); g.strokeStyle='#92400e'; g.beginPath(); g.moveTo(P[0],P[1]); g.lineTo(cp[0],cp[1]); g.stroke(); g.setLineDash([]); } }
+    }
+    if(drag&&drag.type==='gather'){ const P=map(drag.w[0],drag.w[1]); g.globalAlpha=1; g.fillStyle='#fff'; g.strokeStyle='#e11d48'; g.lineWidth=3; g.beginPath(); g.arc(P[0],P[1],12,0,7); g.fill(); g.stroke(); }
+    g.restore();
+}
+function drawGuideOverlay(){
+  if(!G||G.busy) return; const s=G.step;
+  if(!s||(s.type!=='fold'&&s.type!=='crease')) return;
+  if(s.gather){ drawGatherOverlay(); return; }
+  const showGuide=!G.challenge||hintOverlay>0;
+  if(hintOverlay>0) hintOverlay--;
+  if(anim&&anim.flip) return;
+  if(showGuide){
+    const sp=s._spec, parts=anim?anim.parts:s._parts;
+    if(!anim){
+      const mv=parts.filter(p=>p.mv).map(p=>p.poly);
+      g.save(); g.globalAlpha=0.30+0.16*Math.sin(pulse); g.fillStyle='#ffffff';
+      for(const p of mv){ polyPath(g,p.pts,map); g.fill(); }
+      g.globalAlpha=0.55+0.3*Math.sin(pulse); g.strokeStyle='#ffd400'; g.lineWidth=3; g.lineJoin='round';
+      for(const p of mv){ polyPath(g,p.pts,map); g.stroke(); } g.restore();
+      drawGuideLine(sp.L,sp.dir,stack);
+      const c=centroidOf(mv); drawArrow(c,refl(c,sp.L),styleOf(sp.dir).col);
+    } else if(anim.theta<0.05){ drawGuideLine(sp.L,sp.dir,stack); }
+  }
+  if(drag&&drag.type==='cline'&&drag.A&&drag.B){ drawUserLine(drag.A,drag.B,'#8b5cf6'); }
+}
+function drawUserLine(A,B,col){
+  const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;
+  const P=map(A[0]-dx/l*12,A[1]-dy/l*12), Q=map(A[0]+dx/l*12,A[1]+dy/l*12);
+  g.save(); unionClip(stack); g.beginPath(); g.moveTo(...P); g.lineTo(...Q); g.setLineDash([8,7]); g.lineWidth=3.2; g.strokeStyle=col; g.stroke(); g.restore();
+  dot(A,col,6); dot(B,col,6);
+}
+
+/* =====================================================================
+   겹 보기 (비스듬히/옆에서 돌려 보며 겹 순서·개수 확인)
+   ===================================================================== */
+const LV={on:false,yaw:-0.55,pitch:0.9,gap:0.55,glass:false,hidden:new Set(),ref:null,levels:[],max:0,drag:null};
+function convexOverlap(A,B){
+  for(const P of [A,B]) for(let i=0;i<P.length;i++){
+    const a=P[i],b=P[(i+1)%P.length], nx=b[1]-a[1], ny=a[0]-b[0];
+    let mn1=1e9,mx1=-1e9,mn2=1e9,mx2=-1e9;
+    for(const q of A){ const d=q[0]*nx+q[1]*ny; mn1=Math.min(mn1,d); mx1=Math.max(mx1,d); }
+    for(const q of B){ const d=q[0]*nx+q[1]*ny; mn2=Math.min(mn2,d); mx2=Math.max(mx2,d); }
+    const e=1e-5*Math.hypot(nx,ny); if(mx1<=mn2+e||mx2<=mn1+e) return false;
+  } return true;
+}
+function lvComputeLevels(){
+  const lv=[]; stack.forEach((p,i)=>{ let l=0; for(let j=0;j<i;j++) if(convexOverlap(p.pts,stack[j].pts)) l=Math.max(l,lv[j]+1); lv.push(l); });
+  LV.levels=lv; LV.max=lv.length?Math.max(...lv):0; LV.ref=stack; LV.hidden=new Set();
+}
+function lvChips(){
+  $('#lvCount').textContent='겹 '+(LV.max+1)+'장';
+  $('#lvChips').innerHTML=Array.from({length:LV.max+1},(_,k)=>{ const lvl=LV.max-k; return `<button data-l="${lvl}" class="${LV.hidden.has(lvl)?'off':''}">위에서 ${k+1}번째</button>`; }).join('')+(LV.max>0?'<button data-l="all">모두 보기</button>':'');
+  $('#lvChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(b.dataset.l==='all') LV.hidden.clear(); else { const l=+b.dataset.l; LV.hidden.has(l)?LV.hidden.delete(l):LV.hidden.add(l); }
+    lvChips(); });
+}
+function lvOpen(){
+  if(anim||mode==='home'||!stack) return; v3Close();
+  LV.on=true; lvComputeLevels(); lvChips(); $('#lv').classList.remove('hidden'); $('#tip').classList.add('hidden');
+  $('#lvGap').value=Math.round(LV.gap*100); $('#lvGlass').classList.toggle('on',LV.glass);
+}
+function lvClose(){ if(!LV.on) return; LV.on=false; $('#lv').classList.add('hidden'); $('#tip').classList.remove('hidden'); drag=null; }
+const LVVIEWS={top:[0,0],tilt:[-0.55,0.9],side:[0,1.45],back:[Math.PI-0.55,0.9]};
+$('#gLayer').onclick=lvOpen; $('#fLayer').onclick=lvOpen; $('#lvClose').onclick=lvClose;
+$('#lvGap').oninput=e=>{ LV.gap=e.target.value/100; };
+$('#lvGlass').onclick=()=>{ LV.glass=!LV.glass; $('#lvGlass').classList.toggle('on',LV.glass); };
+document.querySelectorAll('#lv [data-v]').forEach(b=>b.onclick=()=>{ const v=LVVIEWS[b.dataset.v]; LV.tw={yaw:v[0],pitch:v[1]}; });
+function lvDown(e){ LV.drag={x:e.clientX,y:e.clientY}; LV.tw=null; }
+function lvMove(e){ if(!LV.drag) return; LV.yaw+=(e.clientX-LV.drag.x)*0.011; LV.pitch=Math.max(-1.5,Math.min(1.5,LV.pitch+(e.clientY-LV.drag.y)*0.011)); LV.drag={x:e.clientX,y:e.clientY}; }
+function lvUp(){ LV.drag=null; }
+function drawLayerView(){
+  if(LV.ref!==stack){ lvClose(); return; }
+  if(LV.tw){ const t=LV.tw; let dy=t.yaw-LV.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); LV.yaw+=dy*0.18; LV.pitch+=(t.pitch-LV.pitch)*0.18; if(Math.abs(dy)<0.004&&Math.abs(t.pitch-LV.pitch)<0.004){ LV.yaw=t.yaw; LV.pitch=t.pitch; LV.tw=null; } }
+  const b=bbox(stack), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2, gapU=0.03+LV.gap*0.5, zc=LV.max*gapU/2;
+  const ext=Math.hypot(b.maxx-b.minx,b.maxy-b.miny)/2+LV.max*gapU*0.5+0.1, sc=Math.min(CW,CH*0.82)*0.46/ext;
+  const cyaw=Math.cos(LV.yaw), syaw=Math.sin(LV.yaw), cp=Math.cos(LV.pitch), sp=Math.sin(LV.pitch);
+  const ox=CW/2, oy=CH*0.42;
+  const proj=(x,y,z)=>{ x-=cx; y-=cy; const x1=x*cyaw+z*syaw, z1=-x*syaw+z*cyaw; const y2=y*cp-z1*sp, z2=y*sp+z1*cp; return [ox+x1*sc,oy+y2*sc,z2]; };
+  const facing=cyaw*cp>=0;
+  const items=[];
+  stack.forEach((p,i)=>{ const lvl=LV.levels[i]; if(LV.hidden.has(lvl)) return; const z=lvl*gapU-zc;
+    const P=p.pts.map(q=>proj(q[0],q[1],z)); const depth=P.reduce((s,q)=>s+q[2],0)/P.length; items.push({p,P,depth,lvl,z}); });
+  items.sort((a,b)=>a.depth-b.depth);
+  /* 바닥 그림자 */
+  g.save(); g.fillStyle='rgba(120,90,40,.13)'; const sh=proj(cx,cy,-zc-0.25); g.beginPath(); g.ellipse(sh[0],sh[1]+6,ext*sc*0.62,ext*sc*0.62*Math.max(0.18,Math.abs(cp)*0.55),0,0,7); g.fill(); g.restore();
+  for(const it of items){
+    const showSide=facing?it.p.side:1-it.p.side;
+    g.save(); g.globalAlpha=LV.glass?0.55:1; g.beginPath(); it.P.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])); g.closePath();
+    g.fillStyle=showSide?colors.back:colors.front; g.fill();
+    const dark=LV.max?(1-it.lvl/LV.max)*0.16:0; if(dark>0){ g.fillStyle='rgba(0,0,0,'+dark+')'; g.fill(); }
+    g.lineJoin='round'; g.lineWidth=1.6; g.strokeStyle='rgba(60,40,10,.55)'; g.stroke(); g.restore();
+    if(it.p.cs&&it.p.cs.length){ g.save(); g.lineWidth=1.8; g.lineCap='round'; g.globalAlpha=LV.glass?0.6:0.85;
+      for(const c of it.p.cs){ let k=it.p.side?(c.k==='valley'?'mountain':'valley'):c.k; if(!facing) k=k==='valley'?'mountain':'valley'; const st=DIRSTYLE[k]; g.setLineDash(st.dash.map(v=>v*0.5)); g.strokeStyle=st.col;
+        const A=proj(c.a[0],c.a[1],it.z), B=proj(c.b[0],c.b[1],it.z); g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
+      g.restore(); }
+  }
+  g.save(); g.fillStyle='rgba(80,60,30,.7)'; g.font='12px sans-serif'; g.textAlign='center'; g.fillText(facing?'앞면이 보입니다':'뒷면이 보입니다',CW/2,18); g.restore();
+}
+
+
+/* =====================================================================
+   진짜 3D 보기: 접은 순서를 처음부터 되짚어, 접는 선을 축으로 종이가 실제로 넘어가는 모습을
+   원하는 각도에서 보여 줍니다. 슬라이더로 접는 과정의 어느 때든 멈춰 볼 수 있습니다.
+   ===================================================================== */
+const V3={on:false,yaw:-0.5,pitch:0.85,T:0,target:0,N:0,acts:[],ref:null,drag:null,tw:null,play:0};
+const V3Z=0.04;
+function levelsOf(st){ const lv=[]; st.forEach((p,i)=>{ let l=0; for(let j=0;j<i;j++) if(convexOverlap(p.pts,st[j].pts)) l=Math.max(l,lv[j]+1); lv.push(l); }); return lv; }
+const selFn=selOf;
+/* 접기 하나를 3D 재생용으로 준비 */
+function v3PrepFold(before,spec){
+  const parts=splitStack(before,spec.L,spec.sel), ns=applyFold(before,spec.L,spec); if(!ns) return null;
+  const ord=spec.crease?parts:foldOrder(parts,spec.dir,spec.L); if(!ord) return null;
+  const lb=levelsOf(before), la=levelsOf(ns), mb=Math.max(...lb)/2, ma=Math.max(...la)/2;
+  return {kind:spec.crease?'crease':'fold',before,after:ns,spec,parts,
+    zS:parts.map(p=>(lb[p.oi]-mb)*V3Z), zE:parts.map(p=>(la[ord.indexOf(p)]-ma)*V3Z), dir:spec.dir};
+}
+function v3Actions(){
+  const acts=[]; let ok=true;
+  const addFold=(st,L,o)=>{ const spec=makeSpec({L,dir:o.dir,crease:!!o.crease,sel:selFn(o.sel),tagMoved:o.tagMoved,tagStat:o.tagStat}); const a=v3PrepFold(st,spec); if(!a){ ok=false; return st; } a.approx=!!o.approx; acts.push(a); return a.after; };
+  if(mode==='guide'&&G){
+    let st=G.states[0];
+    for(let i=0;i<G.idx&&ok;i++){ const s=G.model.steps[i];
+      if(s.type==='fold'||s.type==='crease'){ const ln=typeof s.line==='function'?s.line(st):s.line;
+        st=addFold(st,mkLine(ln.a,ln.b,ln.from),{dir:s.dir,crease:s.type==='crease',sel:s.sel,tagMoved:s.tagMoved,tagStat:s.tagStat,approx:s.squash});
+        for(const t of chainOf(s)){ if(!ok) break; const l2=typeof t.line==='function'?t.line(st):t.line; st=addFold(st,mkLine(l2.a,l2.b,l2.from),{dir:t.dir,sel:t.sel,tagMoved:t.tagMoved,tagStat:t.tagStat,approx:s.squash}); } }
+      else if(s.type==='place'){ const after=placeStack(st,s); acts.push({kind:'jump',before:st,after,lv:levelsOf(st)}); st=after; }
+      else if(s.type==='flip'){ const after=s.rot?rotStack(st,s.rot):flipStack(st); acts.push({kind:s.rot?'rot':'flip',deg:s.rot||0,before:st,after,lv:levelsOf(st)}); st=after; } }
+  } else if(mode==='free'&&F){
+    let st=F.hist[0];
+    for(let i=0;i<F.ops.length&&ok;i++){ const o=F.ops[i];
+      if(o.t==='fold'){ st=addFold(st,mkLine(o.a,o.b,o.from),{dir:o.dir,crease:o.crease,sel:o.sel,tagMoved:o.tagMoved,tagStat:o.tagStat}); }
+      else if(o.t==='gather'){ for(const l of gatherLines(o)){ if(!ok) break; st=addFold(st,mkLine(l.a,l.b,l.from),{dir:l.dir||'valley',tagMoved:l.tagMoved}); } }
+      else if(o.t==='flip'||o.t==='rot'){ const after=o.t==='rot'?rotStack(st,o.deg):flipStack(st); acts.push({kind:o.t,deg:o.deg||0,before:st,after,lv:levelsOf(st)}); st=after; } }
+  }
+  return ok?acts:null;
+}
+/* 어느 한 순간(T)의 3D 조각들: {pts:[[x,y,z]...], n:[x,y,z], side, cs?} */
+function v3Frame(T){
+  const N=V3.N; if(!N){ return v3Static(stack); }
+  let k=Math.min(N-1,Math.floor(T)), f=T-k; const a=V3.acts[k];
+  if(f<=1e-4) return v3Static(a.before); if(f>=1-1e-4) return v3Static(a.after);
+  const out=[];
+  if(a.kind==='jump') return v3Static(f<0.5?a.before:a.after);
+  if(a.kind==='flip'||a.kind==='rot'){
+    const st=a.before, b=bbox(st), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2, mid=Math.max(...a.lv)/2;
+    if(a.kind==='flip'){ const ph=Math.PI*f, c=Math.cos(ph), s=Math.sin(ph);
+      st.forEach((p,i)=>{ const z=(a.lv[i]-mid)*V3Z; out.push({pts:p.pts.map(q=>{ const dx=q[0]-cx; return [cx+dx*c-z*s,q[1],dx*s+z*c]; }),n:[-s,0,c],side:p.side}); }); }
+    else { const r=a.deg*f*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
+      st.forEach((p,i)=>{ const z=(a.lv[i]-mid)*V3Z; out.push({pts:p.pts.map(q=>[cx+(q[0]-cx)*c-(q[1]-cy)*s,cy+(q[0]-cx)*s+(q[1]-cy)*c,z]),n:[0,0,1],side:p.side}); }); }
+    return out;
+  }
+  const L=a.spec.L, th=a.kind==='crease'?Math.PI*(1-Math.abs(2*f-1)):Math.PI*f, fz=a.kind==='crease'?0:f;
+  const sgn=(a.dir==='valley'||a.dir==='outside'||a.dir==='tuck')?1:-1, c=Math.cos(th), s=Math.sin(th);
+  a.parts.forEach((p,i)=>{ const zl=a.zS[i]+(a.zE[i]-a.zS[i])*fz;
+    if(!p.mv){ out.push({pts:p.poly.pts.map(q=>[q[0],q[1],zl]),n:[0,0,1],side:p.poly.side}); return; }
+    out.push({pts:p.poly.pts.map(q=>{ const d=sd(q,L); return [q[0]-L.nx*d+L.nx*d*c, q[1]-L.ny*d+L.ny*d*c, zl+sgn*d*s]; }),n:[-sgn*s*L.nx,-sgn*s*L.ny,c],side:p.poly.side});
+  });
+  return out;
+}
+function v3Static(st){
+  const lv=levelsOf(st), mid=Math.max(0,...lv)/2;
+  return st.map((p,i)=>({pts:p.pts.map(q=>[q[0],q[1],(lv[i]-mid)*V3Z]),n:[0,0,1],side:p.side,cs:p.cs,z:(lv[i]-mid)*V3Z}));
+}
+function v3Open(){
+  if(anim||mode==='home'||!stack) return; lvClose();
+  const acts=v3Actions(); if(!acts){ toast('이 접기 순서는 3D로 되짚을 수 없습니다. “겹 보기”를 써 주세요',3600); return; }
+  V3.acts=acts; V3.N=acts.length; V3.ref=stack; V3.on=true; V3.tw={yaw:-0.5,pitch:0.85}; V3.play=0;
+  V3.T=Math.max(0,V3.N-1); V3.target=V3.N;
+  $('#v3').classList.remove('hidden'); $('#tip').classList.add('hidden'); $('#v3Play').textContent='▶ 처음부터 재생';
+  $('#v3Msg').textContent=V3.N?'':'아직 접지 않았습니다';
+}
+function v3Close(){ if(!V3.on) return; V3.on=false; $('#v3').classList.add('hidden'); $('#tip').classList.remove('hidden'); }
+$('#gV3').onclick=v3Open; $('#fV3').onclick=v3Open; $('#v3Close').onclick=v3Close;
+$('#v3U').oninput=e=>{ V3.target=V3.T=e.target.value/1000*V3.N; V3.play=0; $('#v3Play').textContent='▶ 처음부터 재생'; };
+$('#v3Play').onclick=()=>{ if(V3.play){ V3.play=0; $('#v3Play').textContent='▶ 처음부터 재생'; return; } V3.T=0; V3.target=V3.N; V3.play=1; $('#v3Play').textContent='⏸ 멈추기'; };
+document.querySelectorAll('#v3 [data-v]').forEach(b=>b.onclick=()=>{ const v=LVVIEWS[b.dataset.v]; V3.tw={yaw:v[0],pitch:v[1]}; });
+function v3Down(e){ V3.drag={x:e.clientX,y:e.clientY}; V3.tw=null; }
+function v3Move(e){ if(!V3.drag) return; V3.yaw+=(e.clientX-V3.drag.x)*0.011; V3.pitch=Math.max(-1.5,Math.min(1.5,V3.pitch+(e.clientY-V3.drag.y)*0.011)); V3.drag={x:e.clientX,y:e.clientY}; }
+function v3Up(){ V3.drag=null; }
+const hexRGB=h=>{ h=h.replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; };
+function drawV3(){
+  if(V3.ref!==stack){ v3Close(); return; }
+  if(V3.tw){ const t=V3.tw; let dy=t.yaw-V3.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); V3.yaw+=dy*0.18; V3.pitch+=(t.pitch-V3.pitch)*0.18; if(Math.abs(dy)<0.004&&Math.abs(t.pitch-V3.pitch)<0.004){ V3.yaw=t.yaw; V3.pitch=t.pitch; V3.tw=null; } }
+  if(V3.T<V3.target){ V3.T=Math.min(V3.target,V3.T+(V3.play?0.014:0.02)); if(V3.T>=V3.target){ V3.play=0; $('#v3Play').textContent='▶ 처음부터 재생'; } }
+  if(V3.N) $('#v3U').value=Math.round(V3.T/V3.N*1000);
+  const polys=v3Frame(V3.T);
+  const ex=V3.N?V3.acts[0].before:stack;
+  const bb=bbox(ex), cx=(bb.minx+bb.maxx)/2, cy=(bb.miny+bb.maxy)/2, ext=Math.hypot(bb.maxx-bb.minx,bb.maxy-bb.miny)/2;
+  const sc=Math.min(CW,CH*0.82)*0.46/(ext*1.05), ox=CW/2, oy=CH*0.42;
+  const cyaw=Math.cos(V3.yaw), syaw=Math.sin(V3.yaw), cp=Math.cos(V3.pitch), sp=Math.sin(V3.pitch);
+  const rotv=(x,y,z)=>{ const x1=x*cyaw+z*syaw, z1=-x*syaw+z*cyaw; return [x1,y*cp-z1*sp,y*sp+z1*cp]; };
+  const fr=hexRGB(colors.front), bk=hexRGB(colors.back), Ld=[-0.35,-0.55,0.76];
+  g.save(); g.fillStyle='rgba(120,90,40,.12)'; g.beginPath(); g.ellipse(ox,oy+ext*sc*0.45+10,ext*sc*0.75,ext*sc*0.75*Math.max(0.14,Math.abs(cp)*0.45),0,0,7); g.fill(); g.restore();
+  const items=polys.map(p=>{ const P=p.pts.map(q=>rotv(q[0]-cx,q[1]-cy,q[2])); const n=rotv(p.n[0],p.n[1],p.n[2]); const nn=Math.hypot(...n)||1;
+    return {p,P,n:[n[0]/nn,n[1]/nn,n[2]/nn],depth:P.reduce((a,q)=>a+q[2],0)/P.length}; }).sort((a,b)=>a.depth-b.depth);
+  for(const it of items){
+    const up=it.n[2]>0, side=up?it.p.side:1-it.p.side, base=side?bk:fr, sh=0.55+0.45*Math.abs(it.n[0]*Ld[0]+it.n[1]*Ld[1]+it.n[2]*Ld[2]);
+    const col=`rgb(${Math.round(base[0]*sh)},${Math.round(base[1]*sh)},${Math.round(base[2]*sh)})`;
+    g.beginPath(); it.P.forEach((q,i)=>{ const X=ox+q[0]*sc, Y=oy+q[1]*sc; i?g.lineTo(X,Y):g.moveTo(X,Y); }); g.closePath();
+    g.fillStyle=col; g.fill(); g.lineJoin='round'; g.lineWidth=1.4; g.strokeStyle='rgba(50,32,8,.55)'; g.stroke();
+    if(it.p.cs&&it.p.cs.length){ g.save(); g.lineWidth=1.8; g.lineCap='round'; g.globalAlpha=0.85;
+      for(const c of it.p.cs){ let k=it.p.side?(c.k==='valley'?'mountain':'valley'):c.k; if(!up) k=k==='valley'?'mountain':'valley'; const st=DIRSTYLE[k]; g.setLineDash(st.dash.map(v=>v*0.5)); g.strokeStyle=st.col;
+        const A=rotv(c.a[0]-cx,c.a[1]-cy,it.p.z), B=rotv(c.b[0]-cx,c.b[1]-cy,it.p.z); g.beginPath(); g.moveTo(ox+A[0]*sc,oy+A[1]*sc); g.lineTo(ox+B[0]*sc,oy+B[1]*sc); g.stroke(); }
+      g.restore(); }
+  }
+  g.save(); g.fillStyle='rgba(80,60,30,.7)'; g.font='12px sans-serif'; g.textAlign='center';
+  const ca=V3.acts[Math.min(V3.N-1,Math.floor(V3.T))];
+  g.fillText(V3.N?`접기 동작 ${Math.min(V3.N,Math.floor(V3.T+1e-6)) }/${V3.N}`+(ca&&ca.approx&&V3.T%1>0.001?' · 눌러접기: 결과 모양만 정확하고 중간 동작은 단순화한 표현입니다':''):'아직 접지 않은 종이',CW/2,18); g.restore();
+}
+function loop(){ render(); requestAnimationFrame(loop); }
+
+/* =====================================================================
+   접기 애니메이션
+   ===================================================================== */
+function makeSpec(o){ return {L:o.L,dir:o.dir||'valley',crease:!!o.crease,sel:o.sel||null,tagMoved:o.tagMoved,tagStat:o.tagStat}; }
+function beginFold(spec,theta0,dragging){
+  const ns=applyFold(stack,spec.L,spec); if(!ns) return null;
+  const parts=splitStack(stack,spec.L,spec.sel);
+  let dMax=0; parts.forEach(p=>{ if(p.mv) p.poly.pts.forEach(q=>dMax=Math.max(dMax,sd(q,spec.L))); });
+  anim={spec,parts,newStack:ns,theta:theta0,target:theta0,dragging:!!dragging,hold:0,back:false,preview:false,dMax,done:null};
+  return anim;
+}
+function makeAnimOn(st,spec){
+  const ns=applyFold(st,spec.L,spec); if(!ns) return null;
+  const parts=splitStack(st,spec.L,spec.sel);
+  let dMax=0; parts.forEach(p=>{ if(p.mv) p.poly.pts.forEach(q=>dMax=Math.max(dMax,sd(q,spec.L))); });
+  return {spec,parts,newStack:ns,theta:0,target:0,dragging:true,hold:0,back:false,preview:false,dMax,done:null};
+}
+function gatherAnchors(kind){ const b=bbox(stack), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+  const cs=[[b.minx,b.miny],[b.maxx,b.miny],[b.maxx,b.maxy],[b.minx,b.maxy]], es=[[cx,b.miny],[b.maxx,cy],[cx,b.maxy],[b.minx,cy]];
+  return kind==='edge'?es:kind==='both'?cs.concat(es):cs; }
+const gatherKind=()=>mode==='guide'&&G&&G.step?(G.step.gather===true?'corner':G.step.gather):'both';
+function gatherCenter(){ const b=bbox(stack); return [(b.minx+b.maxx)/2,(b.miny+b.maxy)/2]; }
+function beginFlip(done,rot,retag){
+  let ns=rot?rotStack(stack,rot):flipStack(stack);
+  if(retag){ const n=ns.length; ns=ns.map((p,i)=>({...p,tag:i>=n/2?'F':'B'})); }
+  anim={flip:true,rot:rot||0,theta:0,target:Math.PI,newStack:ns,hold:0,done,dMax:1};
+}
+function tickAnim(){
+  const a=anim; if(!a||a.dragging) return;
+  if(a.hold>0){ a.hold--; return; }
+  const d=a.target-a.theta;
+  if(Math.abs(d)>0.006){ a.theta+=Math.sign(d)*Math.min(Math.abs(d),Math.max(Math.abs(d)*0.13,0.028)); return; }
+  a.theta=a.target;
+  if(a.target>=Math.PI-1e-6){
+    if(!a.flip&&(a.spec.crease||a.preview)&&!a.back){ a.back=true; a.hold=a.preview?26:16; a.target=0; return; }
+    stack=a.newStack; anim=null; fitCamera(); a.done&&a.done(true);
+  } else {
+    if(a.back&&a.spec.crease&&!a.preview){ stack=a.newStack; anim=null; fitCamera(); a.done&&a.done(true); }
+    else { anim=null; a.done&&a.done(false); }
+  }
+}
+
+/* =====================================================================
+   UI 공통
+   ===================================================================== */
+let toastT=0;
+function toast(t,ms=1800){ const e=$('#toast'); e.textContent=t; e.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('show'),ms); }
+function wiggle(){ const w=$('#wrap'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake'); }
+function say(t){ if(!speakOn||!('speechSynthesis' in window)) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; u.rate=.95; speechSynthesis.speak(u);}catch(e){} }
+$('#btnSpeak').onclick=()=>{ speakOn=!speakOn; $('#btnSpeak').textContent=speakOn?'음성 켬':'음성 끔'; if(speakOn&&G&&G.step) say(G.step.text); else if(window.speechSynthesis) speechSynthesis.cancel(); };
+$('#btnHome').onclick=()=>goHome();
+function show(which){
+  $('#home').classList.toggle('hidden',which!=='home');
+  $('#stage').classList.toggle('hidden',which==='home');
+  $('#guidePanel').classList.toggle('hidden',which!=='guide');
+  $('#freePanel').classList.toggle('hidden',which!=='free');
+  $('#stage').classList.toggle('free',which==='free');
+  $('#done').classList.add('hidden');
+  mode=which; if(which!=='home') requestAnimationFrame(resize);
+}
+function goHome(){ anim=null; drag=null; G=null; F=null; $('#title').textContent='종이접기 스튜디오'; renderHome(); show('home'); if(window.speechSynthesis) speechSynthesis.cancel(); }
+
+/* ---------- 홈 ---------- */
+function loadWorks(){ try{return JSON.parse(store.get('origami_works')||'[]');}catch(e){return [];} }
+function saveWorks(w){ store.set('origami_works',JSON.stringify(w)); }
+const LEVELS=['','입문','초급','중급','고급','상급'];
+const lvDots=l=>`<span class="lv">${[1,2,3,4,5].map(k=>`<i class="${k<=l?'f':''}"></i>`).join('')}</span>`;
+/* 작품의 단계를 처음부터 적용해 각 단계 전 상태를 돌려줍니다 (목록 미리보기·검증용) */
+function runModel(m){
+  let st=initStack(m); const out=[cloneStack(st)];
+  for(const s of m.steps){
+    if(s.type==='fold'||s.type==='crease'){
+      const ln=typeof s.line==='function'?s.line(st):s.line, L=mkLine(ln.a,ln.b,ln.from);
+      let ns=applyFold(st,L,makeSpec({L,dir:s.dir,crease:s.type==='crease',sel:selOf(s.sel),tagMoved:s.tagMoved,tagStat:s.tagStat}));
+      for(const t of chainOf(s)){ if(!ns) break; const l2=typeof t.line==='function'?t.line(ns):t.line, L2=mkLine(l2.a,l2.b,l2.from); ns=applyFold(ns,L2,makeSpec({L:L2,dir:t.dir,sel:selOf(t.sel),tagMoved:t.tagMoved,tagStat:t.tagStat})); }
+      if(!ns) return {states:out,bad:out.length-1};
+      st=ns;
+    } else if(s.type==='place'){ st=placeStack(st,s);
+    } else if(s.type==='flip'){ st=s.rot?rotStack(st,s.rot):flipStack(st); if(s.retag){ const n=st.length; st=st.map((p,i)=>({...p,tag:i>=n/2?'F':'B'})); } }
+    out.push(cloneStack(st));
+  }
+  return {states:out,bad:-1};
+}
+const thumbCache={};
+function drawThumb(c,m){
+  const r=c.getBoundingClientRect(), W=Math.max(10,r.width), Hh=Math.max(10,r.height), d=window.devicePixelRatio||1;
+  c.width=W*d; c.height=Hh*d; const gc=c.getContext('2d'); gc.setTransform(d,0,0,d,0,0);
+  const st=thumbCache[m.id]||(thumbCache[m.id]=(()=>{ const r=runModel(m); return r.states[r.states.length-1]; })());
+  const b=bbox(st), sc=Math.min(W*0.78/Math.max(b.maxx-b.minx,0.3),Hh*0.78/Math.max(b.maxy-b.miny,0.3)), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+  drawStackTo(gc,st,(x,y)=>[(x-cx)*sc+W/2,(y-cy)*sc+Hh/2],{front:m.front,back:m.back},4);
+}
+function renderHome(){
+  saveProgress();
+  const h=$('#home');
+  const card=m=>{ const d=progress.done[m.id], n=m.steps.filter(s=>s.type!=='finish').length;
+    return `<div class="card" data-m="${m.id}"><canvas class="th" data-th="${m.id}"></canvas><span class="badge">${LEVELS[m.level]}</span>
+      <b>${m.name}</b><small>${n}단계 · 약 ${m.time} ${lvDots(m.level)}</small>
+      <span class="st ${d?'done':''}">${d?'✓ 완료':'미완료'}${m.tech?' · '+m.tech:''}</span></div>`; };
+  const basic=MODELS.filter(m=>m.level<=2).map(card).join(''), adv=MODELS.filter(m=>m.level>=3).map(card).join('');
+  const soon=SOON.map(s=>`<div class="card soon"><span class="badge" style="position:static;align-self:flex-start">준비 중</span><b>${s.name}</b><small>${s.need}</small></div>`).join('');
+  const works=loadWorks();
+  const wk=works.length?`<h2>내 작품 <small>${works.length}개</small></h2><div class="works">${works.map(w=>`<div class="work" data-w="${w.id}"><button class="del" data-del="${w.id}" title="삭제">✕</button><img src="${w.thumb}" alt=""><div><b>${w.name}</b></div><small style="color:var(--muted)">접기 ${w.ops.length}회</small></div>`).join('')}</div>`:'';
+  h.innerHTML=`<div class="hero"><h2>종이접기 스튜디오</h2><p>점선을 따라 종이를 끌어서 접습니다. 겹 보기와 3D 보기로 접힌 구조를 여러 각도에서 확인할 수 있습니다.</p></div>
+    <h2>기본 작품 <small>입문 · 초급</small></h2><div class="grid">${basic}</div>
+    <h2>심화 작품 <small>중급 · 고급 · 상급</small></h2><div class="grid">${adv}</div>
+    <h2>자유 접기</h2><div class="grid"><div class="card free" data-free="1"><span class="fi"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M4 24 L14 4 L24 24 Z" fill="none" stroke="#2f6f73" stroke-width="2"/><path d="M14 4 L14 24" stroke="#2f6f73" stroke-width="1.5" stroke-dasharray="3 3"/></svg></span><div><b>새로 접기</b><br><small>종이 모양과 색을 고르고 직접 접습니다. 접은 순서를 저장해 다시 재생할 수 있습니다.</small></div></div></div>
+    ${wk}
+    <h2>준비 중</h2><div class="grid">${soon}</div>`;
+  requestAnimationFrame(()=>h.querySelectorAll('canvas[data-th]').forEach(c=>{ try{ drawThumb(c,MODELS.find(m=>m.id===c.dataset.th)); }catch(e){} }));
+  h.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>startModel(MODELS.find(m=>m.id===e.dataset.m)));
+  h.querySelector('[data-free]').onclick=()=>startFree();
+  h.querySelectorAll('[data-w]').forEach(e=>e.onclick=ev=>{ if(ev.target.dataset.del) return; openWork(e.dataset.w); });
+  h.querySelectorAll('[data-del]').forEach(e=>e.onclick=ev=>{ ev.stopPropagation();
+    if(e.dataset.armed){ saveWorks(loadWorks().filter(w=>w.id!==e.dataset.del)); renderHome(); return; }
+    e.dataset.armed='1'; e.textContent='삭제?'; e.style.width='auto'; e.style.padding='0 8px'; e.style.borderRadius='15px';
+    setTimeout(()=>{ if(e.isConnected){ delete e.dataset.armed; e.textContent='✕'; e.style.width=''; e.style.padding=''; } },2500); });
+}
+
+/* =====================================================================
+   따라 접기 (가이드)
+   ===================================================================== */
+function startModel(m){
+  G={model:m,idx:0,states:[initStack(m)],stars:0,challenge:false,auto:false,fails:0,custom:!!m.custom};
+  colors={front:m.front,back:m.back};
+  $('#title').textContent=m.name;
+  $('#gChallenge').checked=false; $('#gChallenge').disabled=!!m.custom;
+  show('guide'); stack=cloneStack(G.states[0]); fitCamera(true); loadStep(0);
+}
+function resolveStep(s){
+  if(s.type==='fold'||s.type==='crease'){
+    const ln=typeof s.line==='function'?s.line(stack):s.line;
+    const L=mkLine(ln.a,ln.b,ln.from);
+    s._spec=makeSpec({L,dir:s.dir,crease:s.type==='crease',sel:selOf(s.sel),tagMoved:s.tagMoved,tagStat:s.tagStat});
+    s._parts=splitStack(stack,L,s._spec.sel);
+    s._ok=!!applyFold(stack,L,s._spec);
+    /* then: 첫 접기가 끝나면 이어서 저절로 일어나는 두 번째 접기 (예: 사각주머니에서 네 모서리가 한꺼번에 모이는 동작) */
+    s._specs=[s._spec];
+    let ns=s._ok?applyFold(stack,L,s._spec):null;
+    for(const t of chainOf(s)){ if(!ns){ s._ok=false; break; }
+      const l2=typeof t.line==='function'?t.line(ns):t.line, L2=mkLine(l2.a,l2.b,l2.from);
+      const sp=makeSpec({L:L2,dir:t.dir,sel:selOf(t.sel),tagMoved:t.tagMoved,tagStat:t.tagStat});
+      s._specs.push(sp); ns=applyFold(ns,L2,sp); }
+    if(!ns) s._ok=false;
+  }
+}
+/* 첫 접기가 끝난 뒤 then 접기가 있으면 이어서 보여 주고, 다 끝나면 cb 실행 */
+function afterFold(s,ok,cb){
+  if(!ok) return;
+  const rest=(s._specs||[]).slice(1);
+  if(!rest.length){ cb(); return; }
+  if(G) G.busy=true;
+  const run=i=>{ if(i>=rest.length){ cb(); return; }
+    setTimeout(()=>{ const a2=beginFold(rest[i],0,false); if(!a2) return; a2.target=Math.PI; a2.done=ok2=>{ if(ok2) run(i+1); }; },220); };
+  run(0);
+}
+function loadStep(i){
+  anim=null; drag=null; G.idx=i; G.fails=0; G.auto=G.auto&&false; G.busy=false;
+  stack=cloneStack(G.states[i]); fitCamera(false);
+  const steps=G.model.steps; G.step=steps[i]; resolveStep(G.step);
+  const s=G.step;
+  $('#gNo').textContent=(i+1)+'/'+steps.length;
+  $('#gDots').innerHTML=steps.map((_,k)=>`<i class="${k<i?'d':k===i?'c':''}"></i>`).join('');
+  $('#gText').textContent=s.text;
+  $('#gHint').classList.add('hidden');
+  $('#gFlip').classList.toggle('hidden',s.type!=='flip'&&s.type!=='place'); $('#gFlip').textContent=s.type==='place'?(s.label||'놓기'):s.rot?'회전':'뒤집기';
+  $('#gFinish').classList.toggle('hidden',s.type!=='finish'||G.custom);
+  $('#gHintBtn').disabled=!s.hint; $('#gDemo').disabled=!(s.type==='fold'||s.type==='crease');
+  $('#gPrev').disabled=i===0;
+  const tip=s.gather?'반짝이는 꼭짓점을 잡고 가운데 동그라미까지 끌어 보세요':(s.type==='fold'||s.type==='crease')?(G.challenge?'접는 선을 손가락으로 그어 보세요 (선의 양 끝을 끕니다)':'반짝이는 부분을 잡고 점선을 넘어 끌어 보세요'):'';
+  $('#tip').textContent=tip; $('#tip').classList.toggle('hidden',!tip);
+  say(s.text);
+}
+function stepDone(){
+  const s=G.step; G.states[G.idx+1]=cloneStack(stack); G.busy=true;
+  if(!G.custom) G.stars++;
+  const next=()=>{ if(G.idx+1<G.model.steps.length) loadStep(G.idx+1); };
+  setTimeout(next,350);
+}
+function showDone(){
+  const m=G.model, stars=Math.min(G.stars,30);
+  const prev=progress.done[m.id]||0; progress.stars+=Math.max(0,stars-prev); progress.done[m.id]=Math.max(prev,stars); saveProgress();
+  const d=$('#done');
+  d.innerHTML=`<h3>${m.name} 완성</h3><div style="color:var(--muted);font-size:13px">${m.steps.filter(s=>s.type!=='finish').length}단계를 모두 접었습니다.</div>
+    <canvas id="sceneCv"></canvas><div class="row"><button id="dAgain">다시 접기</button><button class="pri" id="dHome">작품 목록</button></div>`;
+  d.classList.remove('hidden');
+  $('#dAgain').onclick=()=>{ stopScene(); d.classList.add('hidden'); startModel(m); };
+  $('#dHome').onclick=()=>{ stopScene(); goHome(); };
+  startScene(m,G.states[G.states.length-1]||stack);
+  say(m.name+' 완성');
+}
+$('#gFinish').onclick=()=>{ if(!G.states[G.idx+1]) G.states[G.idx+1]=cloneStack(stack); showDone(); };
+$('#gFlip').onclick=()=>{ if(anim||G.busy) return; if(G.step.type==='place'){ stack=placeStack(stack,G.step); fitCamera(false); stepDone(); return; } beginFlip(ok=>{ if(ok) stepDone(); },G.step.rot,G.step.retag); };
+$('#gPrev').onclick=()=>{ if(G.idx>0) loadStep(G.idx-1); };
+$('#gRedo').onclick=()=>{ loadStep(G.idx); };
+$('#gHintBtn').onclick=()=>{ const h=$('#gHint'); h.textContent=(G.step.hint||''); h.classList.toggle('hidden'); hintOverlay=240; };
+$('#gDemo').onclick=()=>{
+  if(anim||!G.step._ok) return;
+  const a=beginFold(G.step._spec,0,false); if(!a) return; a.target=Math.PI; a.preview=true; a.done=()=>{};
+};
+$('#gChallenge').onchange=e=>{ G.challenge=e.target.checked; G.fails=0; loadStep(G.idx); toast(G.challenge?'도전 모드: 점선 없이 접는 선을 직접 긋습니다':'도전 모드 해제'); };
+$('#gAuto').onclick=()=>{ G.auto=!G.auto; $('#gAuto').textContent=G.auto?'⏸ 멈추기':'자동 재생'; if(G.auto) autoStep(); };
+function autoStep(){
+  if(!G||!G.auto||anim) return;
+  const s=G.step; $('#gAuto').textContent='⏸ 멈추기';
+  const nxt=()=>{ G.states[G.idx+1]=cloneStack(stack); if(G.idx+1<G.model.steps.length){ const was=G.auto; loadStep(G.idx+1); G.auto=was; setTimeout(autoStep,600); } else { G.auto=false; $('#gAuto').textContent='자동 재생'; } };
+  if(s.type==='fold'||s.type==='crease'){ const a=beginFold(s._spec,0,false); if(!a){G.auto=false;return;} a.target=Math.PI; a.done=ok=>afterFold(s,ok&&G&&G.auto,()=>{ if(G&&G.auto) nxt(); }); }
+  else if(s.type==='place'){ stack=placeStack(stack,s); fitCamera(false); setTimeout(()=>{ if(G&&G.auto) nxt(); },500); }
+  else if(s.type==='flip'){ beginFlip(ok=>{ if(ok&&G&&G.auto) nxt(); },s.rot,s.retag); }
+  else { G.auto=false; $('#gAuto').textContent='자동 재생'; }
+}
+const origLoad=loadStep;
+loadStep=function(i){ const was=G&&G.auto; origLoad(i); if(G){ G.auto=!!was; if(!was) $('#gAuto').textContent='자동 재생'; } };
+
+/* ---- 가이드 포인터 ---- */
+function lineMatch(Lu,Lt,a,b){
+  const dot=Math.abs(Lu.nx*Lt.nx+Lu.ny*Lt.ny);
+  if(dot<Math.cos(10*Math.PI/180)) return false;
+  return Math.abs(sd(a,Lu))<0.2&&Math.abs(sd(b,Lu))<0.2;
+}
+/* ---- 꼭짓점 모으기 (가이드·자유 공통) ---- */
+function gatherBegin(w,specs,kind){
+  const cs=gatherAnchors(kind); let best=null,bd=1e9; for(const q of cs){ const d=Math.hypot(q[0]-w[0],q[1]-w[1]); if(d<bd){bd=d;best=q;} }
+  const C=gatherCenter(), span=Math.hypot(best[0]-C[0],best[1]-C[1]);
+  if(bd>0.45*span+0.2){ toast('표시된 점을 잡아 끄세요'); wiggle(); return null; }
+  const plan=typeof specs==='function'?specs(best):{specs};
+  const sts=[cloneStack(stack)], an=[];
+  for(const sp of (plan&&plan.specs)||[]){ const a=makeAnimOn(sts[sts.length-1],sp); if(!a){ toast('이 모양은 모을 수 없습니다'); return null; } an.push(a); sts.push(a.newStack); }
+  if(!an.length){ toast('이 모양은 모을 수 없습니다'); return null; }
+  anim=an[0]; return {type:'gather',corner:best,C,span,an,sts,w:best,p:0,k:0,plan};
+}
+function gatherMove(w){
+  const d=drag; d.w=w; const dist=Math.hypot(w[0]-d.C[0],w[1]-d.C[1]);
+  const p=Math.max(0,Math.min(1,(d.span-dist)/(d.span*0.9))); d.p=p; const N=d.an.length;
+  d.an.forEach((a,i)=>a.theta=Math.max(0,Math.min(1,p*N-i))*Math.PI);
+  const k=Math.min(N-1,Math.floor(p*N));
+  if(anim!==d.an[k]){ d.k=k; stack=cloneStack(d.sts[k]); anim=d.an[k]; }
+}
+function gatherEnd(d,done){
+  anim.dragging=false;
+  if(d.p<0.2){ stack=cloneStack(d.sts[0]); anim=d.an[0]; anim.dragging=false; anim.target=0; anim.done=()=>{}; return; }
+  if(G&&mode==='guide') G.busy=true;
+  const rest=d.plan.specs.slice(d.k+1);
+  const run=i=>{ if(i>=rest.length){ done(); return; }
+    setTimeout(()=>{ const a2=beginFold(rest[i],0,false); if(!a2) return; a2.target=Math.PI; a2.done=ok2=>{ if(ok2) run(i+1); }; },160); };
+  anim.target=Math.PI; anim.done=ok=>{ if(ok) run(0); };
+}
+function guideDown(e){
+  if(anim||!G.step||G.busy) return; const s=G.step;
+  if(s.type!=='fold'&&s.type!=='crease') return;
+  if(!s._ok){ toast('이 단계는 접을 수 없는 상태입니다. “이전”으로 돌아가 보세요'); return; }
+  const w=toWorld(e);
+  if(s.gather){ drag=gatherBegin(w,s._specs,gatherKind()); return; }
+  if(G.challenge){ drag={type:'cline',A:w,B:w}; return; }
+  const sp=s._spec, sd0=sd(w,sp.L);
+  if(sd0<0.04){ toast('반짝이는 부분을 잡아 끕니다'); wiggle(); return; }
+  const a=beginFold(sp,0,true); if(!a) return;
+  drag={type:'fold',sd0,ref:Math.max(sd0,0.32*a.dMax),p:0};
+}
+function guideMove(e){
+  if(!drag) return; const w=toWorld(e);
+  if(drag.type==='cline'){ drag.B=w; return; }
+  if(drag.type==='gather'){ gatherMove(w); return; }
+  if(drag.type==='fold'&&anim){
+    const sdn=sd(w,G.step._spec.L), p=Math.max(0,Math.min(1,(drag.sd0-sdn)/(2*drag.ref)));
+    drag.p=p; anim.theta+=(p*Math.PI-anim.theta)*0.6;
+  }
+}
+function guideUp(){
+  if(!drag) return; const d=drag; drag=null;
+  if(d.type==='cline'){
+    const l=Math.hypot(d.B[0]-d.A[0],d.B[1]-d.A[1]);
+    if(l<0.25) return;
+    const Lu=mkLine(d.A,d.B,null), s=G.step, Lt=s._spec.L;
+    const ln=typeof s.line==='function'?s.line(stack):s.line;
+    if(lineMatch(Lu,Lt,ln.a,ln.b)){
+      toast('정확합니다'); const a=beginFold(s._spec,0,false); a.target=Math.PI; a.done=ok=>afterFold(s,ok,stepDone);
+    } else { G.fails++; wiggle(); toast(G.fails>=2?'조금 더 가까이. 점선을 잠깐 보여 주겠습니다':'접는 선이 다릅니다. 다시 그어 보세요'); if(G.fails>=2) hintOverlay=150; }
+    return;
+  }
+  if(d.type==='gather'){ gatherEnd(d,stepDone); return; }
+  if(!anim) return;
+  anim.dragging=false;
+  if(d.p>0.4){ const s=G.step; anim.target=Math.PI; anim.done=ok=>afterFold(s,ok,stepDone); }
+  else { anim.target=0; anim.done=()=>{}; }
+}
+
+/* =====================================================================
+   완성 장면 (놀이)
+   ===================================================================== */
+let sceneRAF=0, sceneState={};
+function stopScene(){ cancelAnimationFrame(sceneRAF); sceneRAF=0; }
+function tri(gc,pts,col){ gc.beginPath(); pts.forEach((p,i)=>i?gc.lineTo(p[0],p[1]):gc.moveTo(p[0],p[1])); gc.closePath(); gc.fillStyle=col; gc.fill(); gc.strokeStyle='rgba(0,0,0,.25)'; gc.lineWidth=1.2; gc.stroke(); }
+function startScene(m,finalStack){
+  const c=$('#sceneCv'), gc=c.getContext('2d'); const r=c.getBoundingClientRect();
+  c.width=r.width*DPR; c.height=r.height*DPR; gc.setTransform(DPR,0,0,DPR,0,0);
+  const W=r.width,Hh=r.height; let t=0; sceneState={x:-60,y:Hh*0.6,vx:0,launched:false};
+  const launch=()=>{ sceneState={x:30,y:Hh*0.65,vx:2.6,vy:-1.1,launched:true,t:0}; };
+  c.onclick=launch; if(m.id==='plane'||m.id==='jet') launch();
+  const loopS=()=>{
+    t+=0.03; gc.clearRect(0,0,W,Hh);
+    if(m.id==='plane'||m.id==='jet'){
+      const gr=gc.createLinearGradient(0,0,0,Hh); gr.addColorStop(0,'#bfe6ff'); gr.addColorStop(1,'#f4fbff'); gc.fillStyle=gr; gc.fillRect(0,0,W,Hh);
+      gc.fillStyle='#fff'; [[.2,.25],[.55,.15],[.8,.35]].forEach(([a,b],i)=>{ const x=((a*W+t*(10+i*6))%(W+120))-60; gc.beginPath(); gc.arc(x,b*Hh,18,0,7); gc.arc(x+20,b*Hh+4,14,0,7); gc.arc(x-18,b*Hh+5,13,0,7); gc.fill(); });
+      const s=sceneState; if(s.launched){ s.x+=s.vx; s.y+=s.vy+Math.sin(t*3)*0.6; s.vy+=0.012; if(s.y>Hh-30){ s.vy=-Math.abs(s.vy)*0.6; s.y=Hh-30; } if(s.x>W+60){ s.x=-50; s.y=Hh*0.5+Math.random()*40; s.vy=-0.4; } }
+      const ang=Math.atan2(s.vy||0,s.vx||1)*0.8;
+      gc.save(); gc.translate(s.x,s.y); gc.rotate(ang); gc.scale(0.9,0.9);
+      if(m.id==='jet'){ const b=bbox(finalStack), k=84/(b.maxy-b.miny), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+        tri(gc,[[-6,-2],[-44,-44],[-30,-2]],'#64748b'); tri(gc,[[-6,2],[-44,44],[-30,2]],'#64748b'); tri(gc,[[-34,0],[-48,-20],[-42,0]],'#475569');
+        drawStackTo(gc,finalStack,(x,y)=>[-(y-cy)*k*0.5,(x-cx)*k*0.5],{front:m.front,back:m.back},0);
+        gc.fillStyle='#7dd3fc'; gc.beginPath(); gc.ellipse(8,0,9,4,0,0,7); gc.fill();
+        gc.fillStyle='#f97316'; tri(gc,[[-48,-3],[-64-Math.random()*10,0],[-48,3]],'#f97316'); }
+      else { tri(gc,[[48,0],[-38,-12],[-38,8]],m.front); tri(gc,[[34,-1],[-30,-30],[-38,-12]],'#fffaf0'); tri(gc,[[34,2],[-26,22],[-38,8]],'#e8eefc'); }
+      gc.restore();
+      gc.fillStyle='#5b6b7b'; gc.font='13px sans-serif'; gc.fillText('그림을 눌러 다시 날려 보세요.',10,Hh-8);
+    } else if(m.id==='boat'){
+      const gr=gc.createLinearGradient(0,0,0,Hh); gr.addColorStop(0,'#d8f1ff'); gr.addColorStop(.55,'#d8f1ff'); gr.addColorStop(.55,'#4fb3e8'); gr.addColorStop(1,'#2b86c5'); gc.fillStyle=gr; gc.fillRect(0,0,W,Hh);
+      gc.fillStyle='#ffd34e'; gc.beginPath(); gc.arc(W*.82,Hh*.2,22,0,7); gc.fill();
+      const bx=W/2+Math.sin(t*0.7)*40, by=Hh*.55+Math.sin(t*2)*5;
+      gc.save(); gc.translate(bx,by); gc.rotate(Math.sin(t*2)*0.05);
+      tri(gc,[[-80,-8],[-30,-62],[0,-8]],'#fffaf0'); tri(gc,[[0,-8],[30,-62],[80,-8]],m.front);
+      gc.beginPath(); gc.moveTo(-90,-8); gc.lineTo(90,-8); gc.lineTo(62,28); gc.lineTo(-62,28); gc.closePath(); gc.fillStyle=m.front; gc.fill(); gc.strokeStyle='rgba(0,0,0,.25)'; gc.stroke(); gc.restore();
+      gc.strokeStyle='#ffffffaa'; gc.lineWidth=3; for(let k=0;k<4;k++){ gc.beginPath(); for(let x=0;x<=W;x+=8){ const y=Hh*.6+k*22+Math.sin(x/22+t*2+k)*4; x?gc.lineTo(x,y):gc.moveTo(x,y); } gc.stroke(); }
+    } else if(m.id==='dog'){
+      gc.fillStyle='#eef1f3'; gc.fillRect(0,0,W,Hh);
+      const b=bbox(finalStack), sc=Math.min(W*0.5/(b.maxx-b.minx),Hh*0.8/(b.maxy-b.miny)), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+      const mp=(x,y)=>[(x-cx)*sc+W/2,(y-cy)*sc+Hh/2+Math.sin(t*2)*2];
+      drawStackTo(gc,finalStack,mp,{front:m.front,back:m.back},8);
+      const e=(x,y,r)=>{ const [px,py]=mp(x,y); gc.beginPath(); gc.arc(px,py,r*sc,0,7); gc.fill(); };
+      gc.fillStyle='#222'; const blink=(Math.sin(t*1.3)>0.96)?0.2:1;
+      [[-0.27,0.62],[0.27,0.62]].forEach(([x,y])=>{ const [px,py]=mp(x,y); gc.beginPath(); gc.ellipse(px,py,0.07*sc,0.07*sc*blink,0,0,7); gc.fill(); });
+      e(0,1.12,0.1);
+      gc.strokeStyle='#222'; gc.lineWidth=2; const [mx,my]=mp(0,1.2); gc.beginPath(); gc.moveTo(mx,my); gc.lineTo(mx,my+0.07*sc); gc.stroke();
+      gc.fillStyle='#ff8fa3'; const [tx,ty]=mp(0,1.03); gc.fillRect(tx-0.01,ty,0.0,0);
+      gc.fillStyle='#5b6b7b'; gc.font='13px sans-serif'; gc.fillText('귀여운 강아지가 인사합니다.',10,Hh-8);
+    } else if(m.id==='kite'){
+      const gr=gc.createLinearGradient(0,0,0,Hh); gr.addColorStop(0,'#8fd3ff'); gr.addColorStop(1,'#e8f7ff'); gc.fillStyle=gr; gc.fillRect(0,0,W,Hh);
+      gc.fillStyle='#fff'; [[.18,.2],[.62,.12],[.8,.5]].forEach(([a,b],i)=>{ const x=((a*W+t*(6+i*4))%(W+120))-60; gc.beginPath(); gc.arc(x,b*Hh,16,0,7); gc.arc(x+18,b*Hh+4,12,0,7); gc.arc(x-16,b*Hh+5,11,0,7); gc.fill(); });
+      gc.fillStyle='#6cc070'; gc.beginPath(); gc.moveTo(0,Hh); gc.lineTo(0,Hh*.88); gc.quadraticCurveTo(W*.4,Hh*.8,W,Hh*.9); gc.lineTo(W,Hh); gc.fill();
+      const gust=(sceneState.gust||0); sceneState.gust=gust*0.97; c.onclick=()=>{ sceneState.gust=1; };
+      const b=bbox(finalStack), sc=Hh*0.4/(b.maxy-b.miny), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+      const kx=W*0.62+Math.sin(t*0.8)*(24+gust*40), ky=Hh*0.34+Math.sin(t*1.3)*(8+gust*12), ang=Math.sin(t*0.8)*(0.12+gust*0.2);
+      const ca=Math.cos(ang), sa=Math.sin(ang);
+      const mp=(x,y)=>{ const u=(x-cx)*sc, v=(y-cy)*sc; return [kx+u*ca-v*sa, ky+u*sa+v*ca]; };
+      const tail=[]; { const [bx,by]=mp(cx,b.maxy); for(let i=0;i<=24;i++){ const f=i/24; tail.push([bx+Math.sin(t*3+f*7)*12*f - f*14, by+f*Hh*0.3]); } }
+      gc.strokeStyle='#555'; gc.lineWidth=1.5; gc.beginPath(); gc.moveTo(W*0.18,Hh*0.92); gc.quadraticCurveTo(W*0.4,Hh*(0.8-gust*0.05),...mp(cx,b.maxy-0.1)); gc.stroke();
+      gc.strokeStyle='#e11d48'; gc.lineWidth=2.4; gc.beginPath(); tail.forEach((p,i)=>i?gc.lineTo(...p):gc.moveTo(...p)); gc.stroke();
+      [6,12,18,23].forEach((i,k)=>{ const p=tail[i]; gc.fillStyle=['#facc15','#3b82f6','#22c55e','#f97316'][k]; tri(gc,[[p[0],p[1]],[p[0]-8,p[1]-6],[p[0]-8,p[1]+6]],gc.fillStyle); tri(gc,[[p[0],p[1]],[p[0]+8,p[1]-6],[p[0]+8,p[1]+6]],gc.fillStyle); });
+      drawStackTo(gc,finalStack,mp,{front:m.front,back:m.back},6);
+      gc.fillStyle='#5b6b7b'; gc.font='13px sans-serif'; gc.fillText('연을 눌러 바람을 불어 보세요.',10,Hh-8);
+    } else if(m.id==='pocket'){
+      gc.fillStyle='#eef1f3'; gc.fillRect(0,0,W,Hh);
+      const b=bbox(finalStack), sc=Math.min(W*0.36/(b.maxx-b.minx),Hh*0.62/(b.maxy-b.miny)), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+      const open=(Math.sin(t*1.4)+1)/2;
+      drawStackTo(gc,finalStack,(x,y)=>[(x-cx)*sc+W*0.28,(y-cy)*sc+Hh*0.5],{front:m.front,back:m.back},8);
+      /* 오른쪽: 아래 꼭짓점의 겹을 벌려 주머니가 열리는 모습 */
+      const px=W*0.72, py=Hh*0.52, hw=(b.maxx-b.minx)/2*sc, hh=(b.maxy-b.miny)/2*sc, ww=hw*(0.15+0.7*open);
+      tri(gc,[[px,py-hh],[px-hw,py],[px,py+hh*0.35]],'#fdba74'); tri(gc,[[px,py-hh],[px+hw,py],[px,py+hh*0.35]],'#fb923c');
+      tri(gc,[[px-hw,py],[px-ww,py+hh*0.9],[px,py+hh*0.35]],m.back); tri(gc,[[px+hw,py],[px+ww,py+hh*0.9],[px,py+hh*0.35]],m.back);
+      gc.fillStyle='#5b6b7b'; gc.font='13px sans-serif'; gc.fillText('겹 사이를 벌리면 주머니가 열립니다',W*0.5-90,Hh-8);
+    } else if(m.id==='frog'){
+      const gr=gc.createLinearGradient(0,0,0,Hh); gr.addColorStop(0,'#e3f6ff'); gr.addColorStop(.42,'#e3f6ff'); gr.addColorStop(.42,'#6cc3c4'); gr.addColorStop(1,'#2f8f9d'); gc.fillStyle=gr; gc.fillRect(0,0,W,Hh);
+      gc.fillStyle='#ffd34e'; gc.beginPath(); gc.arc(W*.86,Hh*.16,20,0,7); gc.fill();
+      const padY=Hh*.74, pads=[.22,.42,.62,.82].map(a=>a*W);
+      gc.strokeStyle='#ffffff77'; gc.lineWidth=2; for(let k=0;k<3;k++){ gc.beginPath(); for(let x=0;x<=W;x+=8){ const y=Hh*.52+k*30+Math.sin(x/20+t*1.5+k)*3; x?gc.lineTo(x,y):gc.moveTo(x,y);} gc.stroke(); }
+      pads.forEach((px,i)=>{ gc.fillStyle=i%2?'#3d9a4a':'#4cb05a'; gc.beginPath(); gc.ellipse(px,padY+16,W*0.1,12,0,0,7); gc.fill(); gc.fillStyle='#6cc3c4'; gc.beginPath(); gc.moveTo(px,padY+16); gc.lineTo(px+W*0.1,padY+10); gc.lineTo(px+W*0.1,padY+16); gc.fill(); });
+      const fs=sceneState.fr||(sceneState.fr={i:0,t:-1,x:pads[0],y:padY,crouch:0});
+      c.onclick=()=>{ if(fs.t<0&&fs.crouch<=0){ fs.crouch=1; } };
+      if(fs.crouch>0){ fs.crouch-=0.07; if(fs.crouch<=0){ fs.crouch=0; fs.from=fs.x; fs.i=(fs.i+1)%pads.length; fs.to=pads[fs.i]; fs.t=0; } }
+      let sx=1,sy=1,lift=0,tilt=0;
+      if(fs.crouch>0){ const k=Math.sin((1-fs.crouch)*Math.PI/2); sx=1-0.18*k; sy=1+0.12*k; }
+      else if(fs.t>=0){ fs.t+=0.028; const u=Math.min(1,fs.t); fs.x=fs.from+(fs.to-fs.from)*u; lift=Math.sin(Math.PI*u)*Hh*0.34; sx=1+0.12*Math.sin(Math.PI*u); sy=1-0.08*Math.sin(Math.PI*u); tilt=(fs.to>=fs.from?-1:1)*Math.cos(Math.PI*u)*0.35; if(fs.t>=1){ fs.t=-1; fs.x=fs.to; fs.crouch=-0.001; } }
+      if(fs.crouch<0) fs.crouch=0;
+      const b=bbox(finalStack), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2, sc=W*0.24/(b.maxy-b.miny);
+      const dir=fs.to!==undefined&&fs.to<fs.from?-1:1;
+      const mp=(wx,wy)=>{ let u=-(wy-cy)*sc*sx*dir, v=(wx-cx)*sc*sy; const ca=Math.cos(tilt), sa=Math.sin(tilt); return [fs.x+u*ca-v*sa, fs.y-lift-14-0.0+u*sa+v*ca-(sy-1)*-4]; };
+      const leg=(pts)=>tri(gc,pts.map(q=>mp(q[0],q[1])),m.back);
+      [1,-1].forEach(k=>{
+        leg([[0.4*k,0.05],[1.1*k,0.5],[1.25*k,1.15],[0.9*k,1.0],[0.8*k,0.7],[0.4*k,0.8]]);   /* 뒷다리(접어 굽힌 모양) */
+        leg([[0.4*k,-0.85],[0.95*k,-0.55],[0.8*k,-0.25],[0.4*k,-0.4]]);                      /* 앞다리 */
+      });
+      drawStackTo(gc,finalStack,mp,{front:m.front,back:m.back},6);
+      [[-0.2,-1.0],[0.2,-1.0]].forEach(([ex,ey])=>{ const [px,py]=mp(ex,ey); gc.fillStyle='#fff'; gc.beginPath(); gc.arc(px,py,0.14*sc,0,7); gc.fill(); gc.strokeStyle='rgba(0,0,0,.3)'; gc.lineWidth=1; gc.stroke(); gc.fillStyle='#222'; gc.beginPath(); gc.arc(px+dir*0.04*sc,py,0.065*sc,0,7); gc.fill(); });
+      gc.fillStyle='#5b6b7b'; gc.font='13px sans-serif'; gc.fillText('개구리를 눌러 점프시켜 보세요.',10,Hh-8);
+    } else {
+      gc.fillStyle='#eef1f3'; gc.fillRect(0,0,W,Hh);
+      const b=bbox(finalStack), sc=Math.min(W*0.7/(b.maxx-b.minx),Hh*0.8/(b.maxy-b.miny)), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+      drawStackTo(gc,finalStack,(x,y)=>[(x-cx)*sc+W/2,(y-cy)*sc+Hh/2],{front:m.front,back:m.back},8);
+    }
+    sceneRAF=requestAnimationFrame(loopS);
+  };
+  stopScene(); loopS();
+}
+
+/* =====================================================================
+   자유 접기
+   ===================================================================== */
+function startFree(paperKey){
+  F={paper:paperKey||'square',front:PALETTE[5],back:PALETTE[8],ops:[],hist:[],tool:'drag',type:'valley',pending:null,ghost:null};
+  buildFreeUI(); resetFree(); $('#title').textContent='자유 접기'; show('free');
+}
+function resetFree(){
+  stack=newPaper(PAPERS[F.paper].pts); F.ops=[]; F.hist=[cloneStack(stack)]; F.pending=null; F.ghost=null; anim=null; drag=null;
+  colors={front:F.front,back:F.back}; fitCamera(true); updFreeUI();
+}
+function buildFreeUI(){
+  $('#fPaper').innerHTML=Object.entries(PAPERS).map(([k,p])=>`<button data-p="${k}">${p.name}</button>`).join('');
+  $('#fPaper').querySelectorAll('button').forEach(b=>b.onclick=()=>{ F.paper=b.dataset.p; resetFree(); });
+  const sw=(id,key)=>{ const el=$(id); el.innerHTML=PALETTE.map(c=>`<button style="background:${c}" data-c="${c}"></button>`).join('');
+    el.querySelectorAll('button').forEach(b=>b.onclick=()=>{ F[key]=b.dataset.c; colors={front:F.front,back:F.back}; updFreeUI(); }); };
+  sw('#fFront','front'); sw('#fBack','back');
+}
+function updFreeUI(){
+  $('#fPaper').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===F.paper));
+  $('#fFront').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===F.front));
+  $('#fBack').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===F.back));
+  $('#tDrag').classList.toggle('on',F.tool==='drag'); $('#tLine').classList.toggle('on',F.tool==='line'); $('#tGather').classList.toggle('on',F.tool==='gather');
+  for(const [id,t] of [['#mValley','valley'],['#mMountain','mountain'],['#mCrease','crease'],['#mTuck','tuck'],['#mInside','inside'],['#mOutside','outside'],['#mPleat','pleat'],['#mCrimp','crimp']]) $(id).classList.toggle('on',F.tool!=='gather'&&F.type===t);
+  $('#fUndo').disabled=F.ops.length===0;
+  $('#fInfo').textContent=`접기 ${F.ops.length}회 · 조각 ${stack.length}개`;
+  $('#fNote').textContent=F.tool==='gather'?'꼭짓점을 잡으면 사각 기본형, 변의 가운데를 잡으면 풍선 기본형으로 모입니다. 정사각형 한 장에 두 대각선 자국이 필요합니다.'
+    :({tuck:'끼워 넣기: 앞으로 접으면서 내려앉는 곳의 맨 위 한 겹 아래(주머니 안)로 들어갑니다.',crimp:'주름접기: 안쪽 역접기 후 바로 바깥 역접기로 되돌려 지그재그 꺾임을 만듭니다. 두 겹 이상 접힌 곳에서 씁니다.',pleat:'계단접기: 앞으로 접은 뒤 끝을 다시 뒤로 접어 Z 모양을 만듭니다.',inside:'안쪽 역접기: 접힌 끝을 두 겹 사이로 밀어 넣습니다. 두 겹 이상 접힌 곳에서 씁니다.',outside:'바깥 역접기: 접힌 끝이 바깥을 감싸며 뒤집힙니다. 두 겹 이상 접힌 곳에서 씁니다.',crease:'자국 내기: 접었다 펴서 접는 선 자국만 남깁니다.'}[F.type]||'모서리나 변을 잡아 맞출 곳까지 끕니다. 선 긋기 도구로 접는 선을 직접 정할 수도 있습니다.');
+  $('#tip').classList.remove('hidden');
+  $('#tip').textContent=F.tool==='gather'?'표시된 꼭짓점이나 변의 가운데를 잡아 중심 원까지 끕니다':F.pending?'접을 쪽(색칠된 부분)을 누르세요. 선을 다시 누르면 취소됩니다':(F.tool==='drag'?'모서리나 변을 잡고 맞출 곳(●)까지 끕니다. 변에서 다른 변으로 끌면 두 변이 겹치게 접힙니다':'종이 위에서 끌어 접는 선을 긋습니다');
+}
+$('#tDrag').onclick=()=>{F.tool='drag';F.pending=null;updFreeUI();};
+$('#tLine').onclick=()=>{F.tool='line';F.pending=null;updFreeUI();};
+$('#tGather').onclick=()=>{F.tool='gather';F.pending=null;updFreeUI(); const p=gatherPlan(); if(p.err) toast(p.err,3200);};
+$('#mPleat').onclick=()=>{F.type='pleat';if(F.tool==='gather')F.tool='drag';updFreeUI();};
+$('#mCrimp').onclick=()=>{F.type='crimp';if(F.tool==='gather')F.tool='drag';updFreeUI();};
+$('#mTuck').onclick=()=>{F.type='tuck';if(F.tool==='gather')F.tool='drag';updFreeUI();};
+$('#mValley').onclick=()=>{if(F.tool==='gather')F.tool='drag';F.type='valley';updFreeUI();};
+$('#mMountain').onclick=()=>{if(F.tool==='gather')F.tool='drag';F.type='mountain';updFreeUI();};
+$('#mCrease').onclick=()=>{if(F.tool==='gather')F.tool='drag';F.type='crease';updFreeUI();};
+$('#mInside').onclick=()=>{if(F.tool==='gather')F.tool='drag';F.type='inside';updFreeUI();};
+$('#mOutside').onclick=()=>{if(F.tool==='gather')F.tool='drag';F.type='outside';updFreeUI();};
+$('#fUndo').onclick=()=>{ if(anim||!F.ops.length) return; F.ops.pop(); F.hist.pop(); stack=cloneStack(F.hist[F.hist.length-1]); fitCamera(); F.pending=null; updFreeUI(); };
+/* 샌드박스에서는 confirm()이 막히므로 두 번 눌러 확인 */
+function askTwice(btn,msg,fn){
+  if(btn._armed){ clearTimeout(btn._t); btn._armed=false; btn.textContent=btn._label; fn(); return; }
+  btn._label=btn.textContent; btn._armed=true; btn.textContent=msg;
+  btn._t=setTimeout(()=>{ btn._armed=false; btn.textContent=btn._label; },3000);
+}
+$('#fReset').onclick=()=>{ if(anim) return; if(!F.ops.length){ resetFree(); return; } askTwice($('#fReset'),'한 번 더 누르면 초기화',resetFree); };
+$('#fRot').onclick=()=>{ if(anim) return; beginFlip(ok=>{ if(ok){ F.ops.push({t:'rot',deg:45}); F.hist.push(cloneStack(stack)); updFreeUI(); } },45); };
+$('#fFlip').onclick=()=>{ if(anim) return; beginFlip(ok=>{ if(ok){ F.ops.push({t:'flip'}); F.hist.push(cloneStack(stack)); updFreeUI(); } }); };
+
+const freeDir=()=>['mountain','inside','outside','tuck'].includes(F.type)?F.type:F.type==='crimp'?'inside':'valley';
+function snapPoints(){
+  const pts=[]; for(const p of stack){ p.pts.forEach((q,i)=>{ pts.push(q); const n=p.pts[(i+1)%p.pts.length]; pts.push([(q[0]+n[0])/2,(q[1]+n[1])/2]); }); }
+  return pts;
+}
+function allEdges(){ const e=[]; for(const p of stack) p.pts.forEach((q,i)=>e.push({a:q,b:p.pts[(i+1)%p.pts.length]})); return e; }
+function nearestPt(pts,w,px){ let best=null,bd=px/cam.s; for(const q of pts){ const d=Math.hypot(q[0]-w[0],q[1]-w[1]); if(d<bd){bd=d;best=q;} } return best; }
+function nearestEdge(w,px,skip){
+  let best=null,bd=px/cam.s;
+  for(const e of allEdges()){
+    if(skip){ const cr=Math.abs((e.b[0]-e.a[0])*(skip.b[1]-skip.a[1])-(e.b[1]-e.a[1])*(skip.b[0]-skip.a[0]))/(Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])*Math.hypot(skip.b[0]-skip.a[0],skip.b[1]-skip.a[1])||1);
+      const dd=segDist(e.a,skip.a,skip.b).d; if(cr<1e-3&&dd<0.03) continue; if(cr<1e-3&&Math.abs(((e.a[0]-skip.a[0])*(skip.b[1]-skip.a[1])-(e.a[1]-skip.a[1])*(skip.b[0]-skip.a[0]))/Math.hypot(skip.b[0]-skip.a[0],skip.b[1]-skip.a[1]))<0.03) continue; }
+    const r=segDist(w,e.a,e.b); if(r.d<bd){bd=r.d;best={...e,q:r.q}; }
+  }
+  return best;
+}
+function overPaper(w){ return stack.some(p=>inPoly(w,p.pts,0.02)); }
+function lineFromTwoEdges(S,e1,e2){
+  const d1=[e1.b[0]-e1.a[0],e1.b[1]-e1.a[1]], d2=[e2.b[0]-e2.a[0],e2.b[1]-e2.a[1]];
+  const l1=Math.hypot(...d1), l2=Math.hypot(...d2), u1=[d1[0]/l1,d1[1]/l1], u2=[d2[0]/l2,d2[1]/l2];
+  const cr=u1[0]*u2[1]-u1[1]*u2[0];
+  if(Math.abs(cr)<1e-3){
+    const pr=segDist(S,e2.a,e2.b).q; return mkLineFromPN([(S[0]+pr[0])/2,(S[1]+pr[1])/2],[S[0]-pr[0],S[1]-pr[1]],S);
+  }
+  const X=lineX(e1.a,u1,e2.a,u2); let best=null,bd=1e9;
+  for(const v of [[u1[0]+u2[0],u1[1]+u2[1]],[u1[0]-u2[0],u1[1]-u2[1]]]){
+    const l=Math.hypot(...v); if(l<1e-6) continue; const n=[-v[1]/l,v[0]/l];
+    const L={x:X[0],y:X[1],nx:n[0],ny:n[1]}; fixDir(L);
+    const R=refl(S,L), d=segDist(R,e2.a,e2.b).d; if(d<bd){bd=d;best=L;}
+  }
+  if(!best) return null;
+  if(sd(S,best)<0){ best.nx=-best.nx; best.ny=-best.ny; fixDir(best); }
+  return best;
+}
+function lineX(p,u,q,v){ const det=u[0]*(-v[1])-u[1]*(-v[0]); const t=((q[0]-p[0])*(-v[1])-(q[1]-p[1])*(-v[0]))/det; return [p[0]+u[0]*t,p[1]+u[1]*t]; }
+function mkLineFromPN(P,N,from){ const l=Math.hypot(...N); const L={x:P[0],y:P[1],nx:N[0]/l,ny:N[1]/l}; if(from&&sd(from,L)<0){L.nx=-L.nx;L.ny=-L.ny;} return fixDir(L); }
+
+/* 접힌 자국을 읽어서 모을 수 있는 모양인지 알아냅니다 (사각주머니: 정사각 한 겹 + 두 대각선 자국) */
+function creaseCover(p0,p1){
+  const dx=p1[0]-p0[0],dy=p1[1]-p0[1],len2=dx*dx+dy*dy,iv=[];
+  for(const p of stack) for(const g of (p.cs||[])){
+    const ta=((g.a[0]-p0[0])*dx+(g.a[1]-p0[1])*dy)/len2, tb=((g.b[0]-p0[0])*dx+(g.b[1]-p0[1])*dy)/len2;
+    const da=Math.abs((g.a[0]-p0[0])*dy-(g.a[1]-p0[1])*dx)/Math.sqrt(len2), db=Math.abs((g.b[0]-p0[0])*dy-(g.b[1]-p0[1])*dx)/Math.sqrt(len2);
+    if(da<1e-3&&db<1e-3) iv.push([Math.min(ta,tb),Math.max(ta,tb)]);
+  }
+  iv.sort((x,y)=>x[0]-y[0]); let cov=0,end=0; for(const [a,b] of iv){ if(b<=end) continue; cov+=b-Math.max(a,end); end=b; } return cov;
+}
+function gatherPlan(){
+  const b=bbox(stack), w=b.maxx-b.minx, h=b.maxy-b.miny, cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+  if(Math.abs(w-h)>0.03*Math.max(w,h)) return {err:'정사각형 모양일 때만 꼭짓점을 모을 수 있습니다'};
+  let area=0; for(const p of stack){ let a=0; p.pts.forEach((q,i)=>{ const n=p.pts[(i+1)%p.pts.length]; a+=q[0]*n[1]-n[0]*q[1]; }); area+=Math.abs(a)/2; }
+  if(Math.abs(area-w*h)>0.02*w*h) return {err:'종이가 한 겹으로 펼쳐져 있을 때만 모을 수 있습니다'};
+  const d1=creaseCover([b.minx,b.miny],[b.maxx,b.maxy]), d2=creaseCover([b.maxx,b.miny],[b.minx,b.maxy]);
+  if(d1<0.97||d2<0.97) return {err:'먼저 두 대각선을 각각 접었다 펴서 X 모양 접는 선을 만듭니다 (“접었다 펴기”)'};
+  return {ok:true};
+}
+/* 잡은 점에 따라 정확한 기본형으로 모으는 접기 순서를 만듭니다.
+   꼭짓점을 잡으면 사각 기본형: 대각선으로 반 접고 → 남은 두 모서리를 속으로 접어 넣기
+   변의 가운데를 잡으면 풍선 기본형: 반으로 접고 → 접힌 변의 두 끝을 속으로 접어 넣기 */
+function gatherPlanFor(P){
+  const C=gatherCenter(), v=[P[0]-C[0],P[1]-C[1]], O=[2*C[0]-P[0],2*C[1]-P[1]];
+  const along=(A,B,from,dir)=>{ const d=[B[0]-A[0],B[1]-A[1]], l=Math.hypot(...d), u=[d[0]/l,d[1]/l];
+    return {a:[A[0]-3*u[0],A[1]-3*u[1]],b:[A[0]+3*u[0],A[1]+3*u[1]],from,dir}; };
+  const near=(X,Y,t)=>[X[0]+(Y[0]-X[0])*t,X[1]+(Y[1]-X[1])*t];
+  const isCorner=Math.abs(Math.abs(v[0])-Math.abs(v[1]))<1e-6;
+  let lines;
+  if(isCorner){
+    const A=[C[0]+v[1],C[1]-v[0]], B=[C[0]-v[1],C[1]+v[0]];
+    lines=[along(A,B,P,'valley'),
+      along(C,[(A[0]+O[0])/2,(A[1]+O[1])/2],near(A,C,0.12),'inside'),
+      along(C,[(B[0]+O[0])/2,(B[1]+O[1])/2],near(B,C,0.12),'inside')];
+  } else {
+    const p=[-v[1],v[0]], E1=[C[0]+p[0],C[1]+p[1]], E2=[C[0]-p[0],C[1]-p[1]], w=[O[0]-C[0],O[1]-C[1]];
+    const F1=[E1[0]+w[0],E1[1]+w[1]], F2=[E2[0]+w[0],E2[1]+w[1]];
+    lines=[along(E1,E2,P,'valley'),
+      along(C,F1,[E1[0]+w[0]*0.1+(C[0]-E1[0])*0.1,E1[1]+w[1]*0.1+(C[1]-E1[1])*0.1],'inside'),
+      along(C,F2,[E2[0]+w[0]*0.1+(C[0]-E2[0])*0.1,E2[1]+w[1]*0.1+(C[1]-E2[1])*0.1],'inside')];
+  }
+  return {kind:isCorner?'corner':'edge',lines,specs:lines.map(l=>makeSpec({L:mkLine(l.a,l.b,l.from),dir:l.dir}))};
+}
+/* 저장된 모으기 동작 → 접기 선 목록 (예전 저장본 l1/l2도 읽습니다) */
+function gatherLines(o){ return o.lines||[{...o.l1,dir:'valley'},{...o.l2,dir:'valley'}]; }
+function freeDown(e){
+  if(anim) return; const w=toWorld(e);
+  if(F.pending){
+    const dd=Math.abs(sd(w,F.pending.L));
+    if(dd<8/cam.s){ F.pending=null; updFreeUI(); return; }
+    const from=w; commitFree(F.pending.L.nx!==undefined?mkLine(F.pending.a,F.pending.b,from):null,from,null); F.pending=null; updFreeUI(); return;
+  }
+  if(F.tool==='gather'){
+    const pl=gatherPlan(); if(pl.err){ toast(pl.err,3200); wiggle(); return; }
+    drag=gatherBegin(w,gatherPlanFor,'both'); return;
+  }
+  if(F.tool==='line'){
+    const sp=nearestPt(snapPoints(),w,14)||w; drag={type:'fline',A:sp,B:sp}; return;
+  }
+  if(!overPaper(w)&&!nearestEdge(w,12)) return;
+  let S=nearestPt(allVerts(),w,16), kind='free', edge=null;
+  if(S) kind='vertex';
+  else { const ed=nearestEdge(w,10); if(ed){ S=ed.q; kind='edge'; edge=ed; } else S=w; }
+  drag={type:'fdrag',S,kind,edge,T:S,L:null,snap:null,mode:'p2p'};
+}
+function allVerts(){ const v=[]; for(const p of stack) p.pts.forEach(q=>v.push(q)); return v; }
+function freeMove(e){
+  if(!drag) return; const w=toWorld(e);
+  if(drag.type==='gather'){ gatherMove(w); return; }
+  if(drag.type==='fline'){
+    let B=nearestPt(snapPoints(),w,14)||w;
+    const A=drag.A, dx=B[0]-A[0], dy=B[1]-A[1], l=Math.hypot(dx,dy);
+    if(l>0.2){ const ang=Math.atan2(dy,dx), step=Math.PI/8, sn=Math.round(ang/step)*step;
+      if(Math.abs(ang-sn)<0.06){ B=[A[0]+Math.cos(sn)*l,A[1]+Math.sin(sn)*l]; } }
+    drag.B=B; return;
+  }
+  if(drag.type!=='fdrag') return;
+  let T=nearestPt(snapPoints(),w,15); drag.snap=T; if(!T) T=w;
+  drag.T=T; drag.L=null; drag.mode='p2p';
+  const S=drag.S;
+  if(drag.kind==='edge'&&drag.edge){
+    const e2=nearestEdge(w,13,drag.edge);
+    if(e2){ const L=lineFromTwoEdges(S,drag.edge,e2); if(L){ drag.L=L; drag.mode='edge'; drag.e2=e2; return; } }
+  }
+  if(Math.hypot(T[0]-S[0],T[1]-S[1])>0.08){
+    drag.L=mkLineFromPN([(S[0]+T[0])/2,(S[1]+T[1])/2],[S[0]-T[0],S[1]-T[1]],S);
+  }
+}
+function freeUp(){
+  if(!drag) return; const d=drag; drag=null;
+  if(d.type==='gather'){ gatherEnd(d,()=>{ F.ops.push({t:'gather',kind:d.plan.kind,lines:d.plan.lines}); F.hist.push(cloneStack(stack)); updFreeUI(); }); return; }
+  if(d.type==='fline'){
+    if(Math.hypot(d.B[0]-d.A[0],d.B[1]-d.A[1])<0.25) return;
+    const L=mkLine(d.A,d.B,null); F.pending={L,a:d.A,b:d.B}; updFreeUI(); return;
+  }
+  if(d.type==='fdrag'&&d.L){ commitFree(d.L,d.S,null); }
+}
+function commitFree(L,from,_){
+  if(!L){ return; }
+  if(F.type==='pleat'){ commitPleat(L,from); return; }
+  if(F.type==='crimp'){ commitPleat(L,from,true); return; }
+  const crease=F.type==='crease', dir=freeDir();
+  const spec=makeSpec({L,dir,crease});
+  const a=beginFold(spec,0,false);
+  if(!a){ toast('종이를 지나가지 않는 선입니다'); wiggle(); return; }
+  a.target=Math.PI;
+  const op={t:'fold',a:[L.x-L.dx*8,L.y-L.dy*8],b:[L.x+L.dx*8,L.y+L.dy*8],from:from.slice(),dir,crease};
+  a.done=ok=>{ if(ok){ F.ops.push(op); F.hist.push(cloneStack(stack)); updFreeUI(); } };
+}
+/* 계단접기(골+산) · 주름접기(crimp: 안쪽 역접기+바깥 역접기, 두 겹 이상 접힌 곳에서) */
+function commitPleat(L,from,crimp){
+  const d1=crimp?'inside':'valley', d2=crimp?'outside':'mountain';
+  const spec=makeSpec({L,dir:d1,tagMoved:'P'});
+  const a=beginFold(spec,0,false);
+  if(!a){ toast('종이를 지나가지 않는 선입니다'); wiggle(); return; }
+  a.target=Math.PI;
+  const op1={t:'fold',a:[L.x-L.dx*8,L.y-L.dy*8],b:[L.x+L.dx*8,L.y+L.dy*8],from:from.slice(),dir:d1,crease:false,tagMoved:'P'};
+  a.done=ok=>{ if(!ok) return; F.ops.push(op1); F.hist.push(cloneStack(stack)); updFreeUI();
+    const d=a.dMax/3, L2=fixDir({x:L.x-L.nx*d,y:L.y-L.ny*d,nx:-L.nx,ny:-L.ny});
+    const far=[L2.x+L2.nx*0.5,L2.y+L2.ny*0.5];
+    setTimeout(()=>{
+      const sp2=makeSpec({L:L2,dir:d2,sel:p=>p.tag==='P',tagMoved:null,tagStat:null});
+      const a2=beginFold(sp2,0,false); if(!a2){ toast(crimp?'주름 모양을 만들 수 없는 위치입니다':'계단 모양을 만들 수 없는 위치입니다'); return; }
+      a2.target=Math.PI;
+      const op2={t:'fold',a:[L2.x-L2.dx*8,L2.y-L2.dy*8],b:[L2.x+L2.dx*8,L2.y+L2.dy*8],from:far,dir:d2,crease:false,sel:'P',tagMoved:null,tagStat:null};
+      a2.done=ok2=>{ if(ok2){ F.ops.push(op2); F.hist.push(cloneStack(stack)); updFreeUI(); } };
+    },240); };
+}
+function drawFreeOverlay(){
+  if(F.tool==='gather'&&(drag&&drag.type==='gather'||!anim&&!gatherPlan().err)){ drawGatherOverlay(); return; }
+  if(anim) return;
+  const pending=F.pending;
+  if(pending){
+    const L=pending.L; g.save(); g.globalAlpha=0.38+0.1*Math.sin(pulse);
+    for(const sign of [1,-1]){ const Ls={...L,nx:L.nx*sign,ny:L.ny*sign}; g.fillStyle=sign>0?'#ffd400':'#22c55e';
+      for(const p of stack){ const c=clipPoly(p.pts,Ls,true); if(c){ polyPath(g,c,map); g.fill(); } } }
+    g.restore(); drawGuideLine(L,freeDir(),stack); return;
+  }
+  if(!drag) return;
+  if(drag.type==='fline'){ drawUserLine(drag.A,drag.B,'#8b5cf6'); return; }
+  if(drag.type==='fdrag'){
+    dot(drag.S,'#ff7a00',7);
+    if(drag.snap) ring(drag.snap,'#22a06b',11);
+    if(drag.L){
+      const L=drag.L, mv=splitStack(stack,L,null).filter(p=>p.mv);
+      g.save(); g.globalAlpha=0.28; g.fillStyle='#3b82f6'; g.strokeStyle='#2563eb'; g.lineWidth=2.5; g.setLineDash([6,5]);
+      for(const m of mv){ polyPath(g,m.poly.pts.map(q=>refl(q,L)),map); g.fill(); g.globalAlpha=0.9; g.stroke(); g.globalAlpha=0.28; }
+      g.restore();
+      drawGuideLine(L,freeDir(),stack);
+      dot(drag.T,'#2563eb',6);
+    } else { dot(drag.T,'#9ca3af',5); }
+  }
+}
+function thumbOf(st,col,size=160){
+  const c=document.createElement('canvas'); c.width=c.height=size; const gc=c.getContext('2d');
+  const b=bbox(st), sc=Math.min(size*0.8/Math.max(b.maxx-b.minx,0.5),size*0.8/Math.max(b.maxy-b.miny,0.5)), cx=(b.minx+b.maxx)/2, cy=(b.miny+b.maxy)/2;
+  gc.fillStyle='#fbeccc'; gc.fillRect(0,0,size,size);
+  drawStackTo(gc,st,(x,y)=>[(x-cx)*sc+size/2,(y-cy)*sc+size/2],col,5); return c;
+}
+$('#fSave').onclick=()=>{
+  if(!F.ops.length){ toast('먼저 종이를 접어 주세요'); return; }
+  const name=($('#fName').value||'').trim()||('내 작품 '+(loadWorks().length+1));
+  const w=loadWorks(); w.unshift({id:'w'+Date.now(),name,paper:F.paper,front:F.front,back:F.back,ops:F.ops,thumb:thumbOf(stack,colors).toDataURL('image/png')});
+  saveWorks(w.slice(0,24));
+  toast(store.volatile?'저장했습니다 (이 화면에서는 닫으면 사라집니다)':'저장했습니다. 작품 목록의 “내 작품”에서 볼 수 있습니다',2600);
+};
+$('#fPng').onclick=()=>{
+  /* 다운로드가 막힌 화면에서도 쓸 수 있게 그림을 화면에 띄워 길게 눌러(우클릭) 저장하도록 안내 */
+  const url=thumbOf(stack,colors,800).toDataURL('image/png'), d=$('#done');
+  d.innerHTML=`<h3>작품 이미지</h3><img src="${url}" alt="내 작품" style="width:100%;max-width:360px;border-radius:8px"><div style="color:var(--muted);margin:8px 0;font-size:13px">이미지를 길게 누르거나 마우스 오른쪽 버튼으로 저장하세요</div><button class="pri" id="pngClose">닫기</button>`;
+  d.classList.remove('hidden'); $('#pngClose').onclick=()=>d.classList.add('hidden');
+};
+function openWork(id){
+  const w=loadWorks().find(x=>x.id===id); if(!w) return;
+  const steps=w.ops.map((o,i)=>{
+    if(o.t==='flip') return {type:'flip',text:`${i+1}. 종이를 뒤집습니다.`};
+    if(o.t==='rot') return {type:'flip',rot:o.deg,text:`${i+1}. 종이를 시계 방향으로 ${o.deg}° 돌립니다.`};
+    if(o.t==='gather'){ const ls=gatherLines(o); return {type:'fold',gather:o.kind||'corner',text:`${i+1}. ${o.kind==='edge'?'변의 가운데 점을 잡고 중심으로 끌어 풍선 기본형으로 모읍니다.':'꼭짓점을 잡고 중심으로 끌어 사각 기본형으로 모읍니다.'}`,line:ls[0],dir:ls[0].dir||'valley',then:ls.slice(1).map(l=>({line:l,dir:l.dir||'valley',tagMoved:l.tagMoved}))}; }
+    return {type:o.crease?'crease':'fold',text:`${i+1}. ${o.crease?'접었다 펴서 자국을 냅니다.':o.dir==='mountain'?'점선을 따라 뒤로 접습니다. (산접기)':o.dir==='inside'?'끝을 두 겹 사이로 밀어 넣습니다. (안쪽 역접기)':o.dir==='outside'?'끝이 바깥을 감싸도록 뒤집어 접습니다. (바깥 역접기)':o.dir==='tuck'?'앞으로 접어 맨 위 한 겹 아래로 끼워 넣습니다. (끼워 넣기)':'점선을 따라 앞으로 접습니다. (골접기)'}`,line:{a:o.a,b:o.b,from:o.from},dir:o.dir,sel:o.sel,tagMoved:o.tagMoved,tagStat:o.tagStat};
+  });
+  steps.push({type:'finish',text:'모든 단계를 재생했습니다. 처음부터 보려면 “자동 재생”을 누르세요.'});
+  startModel({id:'custom',custom:true,name:w.name,emoji:'',front:w.front,back:w.back,paper:PAPERS[w.paper].pts,steps});
+}
+
+/* ---- 포인터 연결 ---- */
+cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); if(V3.on){ v3Down(e); return; } if(LV.on){ lvDown(e); return; } mode==='guide'?guideDown(e):mode==='free'&&freeDown(e); });
+cv.addEventListener('pointermove',e=>{ if(V3.on){ v3Move(e); return; } if(LV.on){ lvMove(e); return; } mode==='guide'?guideMove(e):mode==='free'&&freeMove(e); });
+const up=e=>{ if(V3.on){ v3Up(e); return; } if(LV.on){ lvUp(e); return; } mode==='guide'?guideUp(e):mode==='free'&&freeUp(e); };
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+
+/* ---- 시작 ---- */
+renderHome(); show('home'); loop();
+window.__o={MODELS,applyFold,mkLine,newPaper,bbox,flipStack,rotStack,cloneStack,splitStack,get stack(){return stack;},get G(){return G;},get F(){return F;},get anim(){return anim;},startModel,startFree,goHome,loadStep};
+</script>
+<script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }</script>
+</body>
+</html>
