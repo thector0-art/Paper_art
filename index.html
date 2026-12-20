@@ -34,6 +34,8 @@ button:disabled{opacity:.4;cursor:default}
 header{display:flex;align-items:center;gap:10px;padding:6px 14px;background:#fff;border-bottom:1px solid var(--line);flex:none;min-height:48px}
 header h1{font-size:16px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
 #btnHome{font-size:13px;color:var(--muted)}
+#btnMain{font-size:14px;font-weight:700;color:var(--ink,#333);text-decoration:none;white-space:nowrap;padding:6px 10px;border-radius:8px}
+body:not(:has(#home.hidden)) #btnHome,body:has(#home.hidden) #btnMain{display:none}
 .spacer{flex:1}
 #starCount{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
 #btnSpeak{font-size:12px;color:var(--muted)}
@@ -143,6 +145,7 @@ html,body{overscroll-behavior:none}
 <div id="app">
   <header>
     <button id="btnHome" class="ghost" title="작품 목록으로">← 목록</button>
+    <a id="btnMain" class="ghost" href="https://thector0-art.github.io/playground/" title="놀이터 메인 화면으로">🏠 메인</a>
     <h1 id="title">종이접기 스튜디오</h1>
     <div class="spacer"></div>
     <span id="starCount">완료 0/0</span>
