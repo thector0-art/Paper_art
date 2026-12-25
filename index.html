@@ -1584,8 +1584,9 @@ function resize(){
   fitCamera(true);
 }
 window.addEventListener('resize',()=>{ if(mode!=='home') resize(); });
-const map=(x,y)=>[(x-cam.cx)*cam.s+CW/2,(y-cam.cy)*cam.s+CH/2];
-function toWorld(e){ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left-CW/2)/cam.s+cam.cx,(e.clientY-r.top-CH/2)/cam.s+cam.cy]; }
+const flat3=()=>typeof Stage3D!=='undefined'&&Stage3D.on; /* 3D 종이가 보이는 동안은 안내선도 같은 카메라로 */
+const map=(x,y)=>flat3()?Stage3D.project(x,y):[(x-cam.cx)*cam.s+CW/2,(y-cam.cy)*cam.s+CH/2];
+function toWorld(e){ const r=cv.getBoundingClientRect(); if(flat3()) return Stage3D.unproject(e.clientX-r.left,e.clientY-r.top); return [(e.clientX-r.left-CW/2)/cam.s+cam.cx,(e.clientY-r.top-CH/2)/cam.s+cam.cy]; }
 function fitCamera(now){
   if(!stack.length) return;
   const b=bbox(stack), bw=Math.max(b.maxx-b.minx,0.6), bh=Math.max(b.maxy-b.miny,0.6);
@@ -1663,10 +1664,10 @@ function drawFlip(a){
     drawPoly(g,pts,bs?colors.back:colors.front,map,{skin:colors.skin,piece:p,back:bs,fn:ff,shadow:7,shade:0.15*Math.sin(a.theta)});
   }
 }
-function unionClip(st){ g.beginPath(); for(const p of st){ p.pts.forEach((q,i)=>{const [x,y]=map(q[0],q[1]); i?g.lineTo(x,y):g.moveTo(x,y);}); g.closePath(); } g.clip(); }
+function unionClip(st){ g.beginPath(); for(const p of st){ let w=0; p.pts.forEach((q,i)=>{ const n=p.pts[(i+1)%p.pts.length]; w+=q[0]*n[1]-n[0]*q[1]; }); /* 도는 방향을 맞춰야 겹친 곳이 비지 않습니다 */ (w<0?p.pts.slice().reverse():p.pts).forEach((q,i)=>{const [x,y]=map(q[0],q[1]); i?g.lineTo(x,y):g.moveTo(x,y);}); g.closePath(); } g.clip(); }
 function drawGuideLine(L,dir,st,col){
   g.save(); unionClip(st);
-  const A=map(L.x-L.dx*12,L.y-L.dy*12), B=map(L.x+L.dx*12,L.y+L.dy*12);
+  const A=map(L.x-L.dx*7,L.y-L.dy*7), B=map(L.x+L.dx*7,L.y+L.dy*7);
   g.beginPath(); g.moveTo(...A); g.lineTo(...B);
   const stl=styleOf(dir); g.setLineDash(stl.dash); g.lineWidth=3.4;
   g.strokeStyle=col||stl.col; g.stroke(); g.restore();
@@ -1696,10 +1697,11 @@ function render(){
   for(const k of ['cx','cy','s']) cam[k]+=(camT[k]-cam[k])*0.14;
   tickAnim();
   g.clearRect(0,0,CW,CH);
-  if(mode==='home'){ if(LV.on) lvClose(); if(V3.on) v3Close(); return; }
-  if(V3.on&&!anim){ drawV3(); return; }
-  if(LV.on&&!anim){ drawLayerView(); return; }
-  if(anim){ anim.flip?drawFlip(anim):drawFold(anim); }
+  if(mode==='home'){ if(LV.on) lvClose(); if(V3.on) v3Close(); Stage3D.hide(); return; }
+  if(V3.on&&!anim){ Stage3D.hide(); drawV3(); return; }
+  if(LV.on&&!anim){ Stage3D.hide(); drawLayerView(); return; }
+  if(Stage3D.draw(stack,anim)){ if(!anim&&mode==='guide'&&G&&G.step&&G.step.type==='finish') decoDraw(g,G.model,stack,map,pulse*0.5); }
+  else if(anim){ anim.flip?drawFlip(anim):drawFold(anim); }
   else{ drawStackTo(g,stack,map,colors); if(mode==='guide'&&G&&G.step&&G.step.type==='finish') decoDraw(g,G.model,stack,map,pulse*0.5); }
   if(mode==='guide') drawGuideOverlay();
   if(mode==='free') drawFreeOverlay();
@@ -1740,7 +1742,7 @@ function drawGuideOverlay(){
 }
 function drawUserLine(A,B,col){
   const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;
-  const P=map(A[0]-dx/l*12,A[1]-dy/l*12), Q=map(A[0]+dx/l*12,A[1]+dy/l*12);
+  const P=map(A[0]-dx/l*7,A[1]-dy/l*7), Q=map(A[0]+dx/l*7,A[1]+dy/l*7);
   g.save(); unionClip(stack); g.beginPath(); g.moveTo(...P); g.lineTo(...Q); g.setLineDash([8,7]); g.lineWidth=3.2; g.strokeStyle=col; g.stroke(); g.restore();
   dot(A,col,6); dot(B,col,6);
 }
@@ -2895,8 +2897,10 @@ cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
 window.addEventListener('load',()=>{ renderKids(); show('kids'); loop(); });
 window.__o={MODELS,applyFold,mkLine,newPaper,bbox,flipStack,rotStack,cloneStack,splitStack,get stack(){return stack;},get G(){return G;},get F(){return F;},get anim(){return anim;},startModel,startFree,goHome,loadStep};
 </script>
+<script src="models2.js"></script>
 <script src="three.global.js"></script>
 <script src="paper3d.js"></script>
+<script src="stage3d.js"></script>
 <script src="village.js"></script>
 <script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }</script>
 </body>
