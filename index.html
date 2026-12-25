@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="종이접기">
 <title>종이접기 스튜디오</title>
-<meta name="claude:search" content="아이들을 위한 종이접기 놀이입니다. 작품 65개를 손가락으로 끌어 접으면 3D로 살아나 종이 마을에 모여 삽니다. 무늬 색종이, 자유 접기, 음성 안내가 있습니다.">
+<meta name="claude:search" content="아이들을 위한 종이접기 놀이입니다. 작품 85개를 손가락으로 끌어 접으면 3D로 살아나 종이 마을에 모여 삽니다. 무늬 색종이, 자유 접기, 음성 안내가 있습니다.">
 
 <style>
 
@@ -215,6 +215,16 @@ body.kid #gText{font-size:22px}body.kid .adv{display:none}
 #vEmpty{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;border-radius:18px;padding:16px 22px;text-align:center;font-weight:700;font-size:17px;box-shadow:0 6px 20px rgb(20 40 60/.2);width:min(400px,90%)}#vEmpty button{margin-top:10px;font-size:17px}
 @media (max-width:560px){#vTitle{font-size:14px;padding:6px 10px}#vNight,#vAll,#vPhoto{width:44px;height:44px;font-size:19px!important}#vTop{gap:6px;left:8px;right:8px}}
 @media (max-height:520px){#vStrip{padding:4px 8px}#vStrip button{min-height:0;grid-auto-flow:column;width:auto;align-items:center}#vStrip canvas{width:38px;height:32px}}
+/* 놀이 */
+#play{position:absolute;inset:0;background:#bfe8fb;z-index:11}#pHost{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#pTop{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:2}#pTop button{pointer-events:auto;border:0;box-shadow:0 3px 10px rgb(20 50 80/.18);font-size:16px;min-height:52px}#pClose{white-space:nowrap}
+#pInfo{background:rgb(255 255 255/.94);border-radius:14px;padding:6px 16px;display:grid}#pInfo b{font-size:26px;font-weight:900;line-height:1.15;color:var(--pri)}#pInfo small{font-size:14px;font-weight:700;color:var(--ink)}
+#pChars{display:flex;gap:6px}#pChars button{width:58px;padding:3px}#pChars button.on{box-shadow:0 0 0 3px var(--pri)}#pChars canvas{width:50px;height:44px;display:block}
+#pAct{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);min-width:220px;min-height:76px;border:0;border-radius:99px;background:var(--pri);color:#fff;font-size:24px;font-weight:900;box-shadow:0 6px 0 color-mix(in srgb,var(--pri) 70%,#000);touch-action:none;z-index:2}#pAct:hover:not(:disabled){background:var(--pri)}#pAct:active{transform:translate(-50%,4px);box-shadow:0 2px 0 color-mix(in srgb,var(--pri) 70%,#000)}
+#pFlash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:clamp(34px,7vw,60px);font-weight:900;color:#fff;-webkit-text-stroke:8px #3b2a1a;paint-order:stroke fill;opacity:0;pointer-events:none;white-space:nowrap;z-index:2}#pFlash.go{animation:pf .9s both}@keyframes pf{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-110%)}}
+#pRes{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fffdf7;border-radius:8px 32px 8px 8px;padding:22px 28px;text-align:center;box-shadow:0 0 0 100vmax rgb(50 35 20/.35);z-index:3;width:min(400px,90%)}#pRes b{font-size:46px;font-weight:900;color:var(--pri)}#pRes p{margin:4px 0;font-size:18px;font-weight:700}#pRes small{font-size:16px;font-weight:700}#pRes div{display:flex;gap:10px;margin-top:16px}#pRes button{flex:1;min-height:58px;font-size:19px;font-weight:800}
+.card.lock canvas.th{filter:grayscale(1);opacity:.45}.card.pl b{font-size:17px}
+@media (max-width:560px){#pInfo{padding:4px 10px}#pInfo b{font-size:20px}#pInfo small{font-size:12px}#pChars button{width:44px;min-height:44px!important}#pChars canvas{width:38px;height:34px}#pTop{left:8px;right:8px;gap:6px}#pTop button{padding:6px 8px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.card,.kidc,#gift i{transition:none;animation:none}}
 </style>
 </head>
@@ -241,6 +251,14 @@ body.kid #gText{font-size:22px}body.kid .adv{display:none}
         <div id="vEmpty" class="hidden"></div>
       </div>
       <div id="vStrip"></div>
+    </section>
+    <section id="play" class="hidden">
+      <div id="pHost">
+        <div id="pTop"><button id="pClose">← 목록</button><div id="pInfo"><b id="pScore"></b><small id="pSub"></small></div><span style="flex:1"></span><div id="pChars"></div></div>
+        <div id="pFlash" aria-hidden="true"></div>
+        <button id="pAct" class="hidden"></button>
+        <div id="pRes" class="hidden"><b></b><p></p><small></small><div><button id="pAgain" class="pri">한 번 더</button><button id="pOther">다른 놀이</button></div></div>
+      </div>
     </section>
     <section id="stage" class="hidden">
       <div id="wrap">
@@ -2052,7 +2070,7 @@ $('#gSay').onclick=()=>{ if(!('speechSynthesis' in window)){ toast('이 기기�
 refreshVoiceUi();
 $('#btnHome').onclick=()=>goHome();
 function show(which){
-  Village.endShow(); Village.close(); document.body.dataset.view=which;
+  if(Play._.on) Play.close(); $('#play').classList.add('hidden'); Village.endShow(); Village.close(); document.body.dataset.view=which;
   $('#kids').classList.toggle('hidden',which!=='kids'); $('#home').classList.toggle('hidden',which!=='home');
   $('#stage').classList.toggle('hidden',which==='home'||which==='kids');
   $('#guidePanel').classList.toggle('hidden',which!=='guide');
@@ -2245,6 +2263,7 @@ function renderHome(){
   const wk=works.length?`<h2>내 작품 <small>${works.length}개</small></h2><div class="works">${works.map(w=>`<div class="work" data-w="${w.id}"><button class="del" data-del="${w.id}" title="삭제">✕</button><img src="${w.thumb}" alt=""><div><b></b></div><small style="color:var(--muted)">접기 ${w.ops.length}회</small></div>`).join('')}</div>`:'';
   h.innerHTML=`<button id="toVillage"><canvas></canvas><span class="tx"><b>${kid.name}의 종이 마을</b><span>${doneN?`작품 ${doneN}개가 살고 있어요`:'작품을 접으면 마을에 이사 와요'}</span></span><span class="go">놀러 가기 ▶</span></button>
     ${rec.length?`<h2>${kid.em} ${kid.name}에게 추천해요</h2><div class="grid">${rec.map(card).join('')}</div>`:''}
+    <h2>🎮 접은 작품으로 놀기</h2><div class="grid">${Object.entries(Play.GAMES).map(([k,v])=>{ const id=v.ids.find(q=>progress.done[q]), b=(progress.play||{})[k]; return `<div class="card pl ${id?'':'lock'}" tabindex="0" role="button" data-play="${k}" style="--fold:#ffd43b"><canvas class="th" data-th="${id||v.ids[0]}"></canvas><b>${v.name}</b><small>${id?(b?`🏆 최고 ${b}${v.unit}`:v.line):`🔒 ${v.need}${josa(v.need)} 접으면 열려요`}</small></div>`; }).join('')}</div>
     <h2>🎨 무늬 색종이 <small>${progress.skins.length}/${SKINS.length}장 · 새 작품을 완성하면 한 장씩 받아요</small></h2><div class="skinrow">${SKINS.map(s=>progress.skins.includes(s.id)?`<i title="${s.name}" style="background-image:url(${skinCanvas(s.id,'#ef6a5a').toDataURL()})"></i>`:'<i class="no">?</i>').join('')}</div>
     <h2>✋ 자유 접기</h2><div class="grid"><div class="card free" tabindex="0" role="button" data-free="1"><span class="fi"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M4 24 L14 4 L24 24 Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 4 L14 24" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/></svg></span><div><b>내 마음대로 접기</b><br><small>저장하면 마을에도 놓여요</small></div></div></div>
     ${wk}
@@ -2257,6 +2276,7 @@ function renderHome(){
   h.querySelectorAll('.card').forEach(e=>e.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); e.click(); } });
   h.querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>startModel(MODELS.find(m=>m.id===e.dataset.m)));
   h.querySelectorAll('[data-cat]').forEach(e=>e.onclick=()=>{ homeCat=e.dataset.cat; const y=h.scrollTop, x=h.querySelector('.chips').scrollLeft; renderHome(); h.scrollTop=y; h.querySelector('.chips').scrollLeft=x; });
+  h.querySelectorAll('[data-play]').forEach(e=>e.onclick=()=>openPlay(e.dataset.play));
   h.querySelector('[data-free]').onclick=()=>startFree();
   h.querySelectorAll('[data-w]').forEach(e=>e.onclick=ev=>{ if(ev.target.dataset.del) return; openWork(e.dataset.w); });
   h.querySelectorAll('[data-del]').forEach(e=>e.onclick=ev=>{ ev.stopPropagation();
@@ -2275,6 +2295,22 @@ function drawBanner(c){
   ms.forEach((m,i)=>{ const st=thumbCache[m.id]||(thumbCache[m.id]=(()=>{ const r=runModel(m).states; return r[r.length-1]; })()), b=bbox(st), sc=sz/Math.max(b.maxx-b.minx,b.maxy-b.miny), X=W*(i+.5)/ms.length, Y=H*(.93-(i%2)*.05), mp=(x,y)=>[(x-(b.minx+b.maxx)/2)*sc+X,(y-b.maxy)*sc+Y], lk=progress.look[m.id]||{};
     gc.fillStyle='rgba(30,70,30,.18)'; gc.beginPath(); gc.ellipse(X,Y,sz*.42,6,0,0,7); gc.fill(); drawStackTo(gc,st,mp,{front:lk.front||m.front,back:m.back,skin:lk.skin},4); decoDraw(gc,m,st,mp,0); });
 }
+
+/* ---------- 접은 작품으로 놀기 ---------- */
+const josa=w=>(w.charCodeAt(w.length-1)-44032)%28?'을':'를';
+function openPlay(k){
+  const g=Play.GAMES[k], ids=g.ids.filter(q=>progress.done[q]), by=q=>MODELS.find(m=>m.id===q);
+  if(!ids.length){ toast(g.need+josa(g.need)+' 접으면 놀 수 있어요'); say(g.need+josa(g.need)+' 먼저 접어 볼까요?'); startModel(by(g.ids[0])); return; }
+  Voice.stop(); $('#play').classList.remove('hidden'); progress.play=progress.play||{};
+  const u={score:$('#pScore'),sub:$('#pSub'),act:$('#pAct'),flash:$('#pFlash'),res:$('#pRes')};
+  const ok=Play.open(k,$('#pHost'),u,{id:ids[0],easy:KIDS[kidId].kid,done:MODELS.filter(m=>progress.done[m.id]).map(m=>m.id),look:q=>Object.assign({},progress.look[q]),best:()=>progress.play[k]||0,save:v=>{ progress.play[k]=v; saveProgress(); }});
+  if(!ok){ $('#play').classList.add('hidden'); toast('이 기기에서는 3D 놀이를 열 수 없어요'); return; }
+  const c=$('#pChars'); c.innerHTML=''; if(ids.length>1) ids.forEach((q,i)=>{ const b=document.createElement('button'), t=document.createElement('canvas'); b.title=by(q).name; b.setAttribute('aria-label',by(q).name); if(!i) b.className='on'; b.append(t); b.onclick=()=>{ c.querySelectorAll('button').forEach(e=>e.classList.toggle('on',e===b)); Play.pick(q); }; c.append(b); requestAnimationFrame(()=>{ try{ drawThumb(t,by(q)); }catch(e){} }); });
+}
+const closePlay=()=>goHome();
+$('#pClose').onclick=closePlay;
+$('#pOther').onclick=()=>{ closePlay(); const e=$('#home [data-play]'); if(e) e.scrollIntoView({block:'center'}); };
+$('#pAgain').onclick=()=>Play.again();
 
 /* ---------- 종이 마을 열기 ---------- */
 function openVillage(focus){
@@ -2902,6 +2938,7 @@ window.__o={MODELS,applyFold,mkLine,newPaper,bbox,flipStack,rotStack,cloneStack,
 <script src="paper3d.js"></script>
 <script src="stage3d.js"></script>
 <script src="village.js"></script>
+<script src="play.js"></script>
 <script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }</script>
 </body>
 </html>
